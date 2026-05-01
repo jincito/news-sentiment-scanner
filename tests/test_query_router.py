@@ -30,6 +30,10 @@ def test_symbol_query_keys_are_normalized() -> None:
 
 def test_known_symbol_routing() -> None:
     assert route_query("nq", None) == "Nasdaq 100 futures market news sentiment"
+    assert route_query("es", None) == "S&P 500 futures market news sentiment"
+    assert route_query(" Es ", None) == "S&P 500 futures market news sentiment"
+    assert route_query("spy", None) == "SPY ETF S&P 500 market news sentiment"
+    assert route_query(" Spy ", None) == "SPY ETF S&P 500 market news sentiment"
     assert route_query("qqq", None) == "QQQ Nasdaq 100 ETF market news sentiment"
     assert route_query("ger40", None) == "DAX Germany 40 market news sentiment"
     assert route_query("dax", None) == "DAX German stock market news sentiment"
@@ -45,6 +49,19 @@ def test_known_symbol_routing() -> None:
     assert route_query(" Eth ", None) == "Ethereum crypto market news sentiment"
     assert route_query("trump", None) == "Trump policy tariffs markets news sentiment"
     assert route_query(" Trump ", None) == "Trump policy tariffs markets news sentiment"
+
+
+def test_every_known_symbol_routes_case_insensitively() -> None:
+    for symbol, expected in SYMBOL_QUERIES.items():
+        assert route_query(symbol, None) == expected
+        assert route_query(symbol.lower(), None) == expected
+        assert route_query(f"  {symbol.lower()}  ", None) == expected
+
+
+def test_known_symbol_routing_ignores_empty_query() -> None:
+    assert route_query("NQ", "") == "Nasdaq 100 futures market news sentiment"
+    assert route_query("NQ", "   ") == "Nasdaq 100 futures market news sentiment"
+    assert route_query("NQ", "\x00\x01") == "Nasdaq 100 futures market news sentiment"
 
 
 def test_unknown_symbol_fallback() -> None:
