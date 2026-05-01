@@ -82,6 +82,19 @@ def test_sanitize_query_collapses_whitespace_and_controls() -> None:
     assert sanitize_query("Fed\x00rates\x1fnow") == "Fed rates now"
 
 
+def test_sanitize_query_strips_c1_controls() -> None:
+    assert sanitize_query("Fed\x85rates\x9fnow") == "Fed rates now"
+    assert sanitize_query("\x80\x9f") is None
+
+
+def test_sanitize_query_strips_unicode_format_chars() -> None:
+    # Zero-width space, ZWNJ, ZWJ, BOM, LRM/RLM, BiDi override
+    assert sanitize_query("Fed​rates") == "Fed rates"
+    assert sanitize_query("﻿Fed rates‮") == "Fed rates"
+    assert sanitize_query("a‌b‍c‎d") == "a b c d"
+    assert sanitize_query("​‌﻿") is None
+
+
 def test_sanitize_query_caps_length() -> None:
     long = "x" * 500
     result = sanitize_query(long)
