@@ -66,3 +66,10 @@ def test_empty_inputs_default_to_spy() -> None:
 
 def test_normalize_symbol() -> None:
     assert normalize_symbol(" xauusd ") == "XAUUSD"
+    assert normalize_symbol("nq") == "NQ"
+    assert normalize_symbol("GER40") == "GER40"
+    assert normalize_symbol("ger 40") == "GER40"
+    assert normalize_symbol("\tBtc\n") == "BTC"
+    assert normalize_symbol(None) is None
+    assert normalize_symbol("") is None
+    assert normalize_symbol("   ") is None
