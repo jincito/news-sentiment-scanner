@@ -90,6 +90,12 @@ def test_sanitize_query_caps_length() -> None:
     assert sanitize_query(long, max_length=10) == "x" * 10
 
 
+def test_sanitize_query_default_cap_is_200_chars() -> None:
+    assert sanitize_query("x" * 200) == "x" * 200
+    assert sanitize_query("x" * 201) == "x" * 200
+    assert sanitize_query("x" * 1000) == "x" * 200
+
+
 def test_sanitize_query_custom_max_length_strips_trailing_space() -> None:
     assert sanitize_query("hello world", max_length=6) == "hello"
 
