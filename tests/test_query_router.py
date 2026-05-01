@@ -29,6 +29,8 @@ def test_known_symbol_routing() -> None:
     assert route_query("qqq", None) == "QQQ Nasdaq 100 ETF market news sentiment"
     assert route_query("ger40", None) == "DAX Germany 40 market news sentiment"
     assert route_query("dax", None) == "DAX German stock market news sentiment"
+    assert route_query("xauusd", None) == "gold XAUUSD market news sentiment"
+    assert route_query(" XauUsd ", None) == "gold XAUUSD market news sentiment"
 
 
 def test_unknown_symbol_fallback() -> None:
