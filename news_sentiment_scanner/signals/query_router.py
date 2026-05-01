@@ -63,12 +63,10 @@ def route_query(symbol: str | None, query: str | None) -> str:
     sanitized_query = sanitize_query(query)
 
     if not normalized_symbol and not sanitized_query:
-        normalized_symbol = DEFAULT_SYMBOL
+        raise ValueError("route_query requires a non-empty symbol or query")
 
     if normalized_symbol:
         base = SYMBOL_QUERIES.get(normalized_symbol, f"{normalized_symbol} market news sentiment")
         return f"{base} {sanitized_query}".strip() if sanitized_query else base
 
-    if sanitized_query is None:
-        return SYMBOL_QUERIES[DEFAULT_SYMBOL]
     return sanitized_query

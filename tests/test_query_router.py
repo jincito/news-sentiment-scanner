@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import pytest
+
 from news_sentiment_scanner.signals.query_router import (
-    DEFAULT_SYMBOL,
     SYMBOL_QUERIES,
     normalize_symbol,
     route_query,
@@ -122,11 +123,10 @@ def test_query_only_routing_caps_length() -> None:
     assert route_query(None, "y" * 500) == "y" * 200
 
 
-def test_query_only_routing_blank_falls_back_to_default_symbol() -> None:
-    assert route_query(None, "") == SYMBOL_QUERIES[DEFAULT_SYMBOL]
-    assert route_query(None, None) == SYMBOL_QUERIES[DEFAULT_SYMBOL]
-    assert route_query(None, "<@123> @everyone") == SYMBOL_QUERIES[DEFAULT_SYMBOL]
-    assert route_query(None, "\x00\x1f\x7f") == SYMBOL_QUERIES[DEFAULT_SYMBOL]
+def test_query_only_routing_blank_raises_value_error() -> None:
+    for query in ("", None, "<@123> @everyone", "\x00\x1f\x7f"):
+        with pytest.raises(ValueError):
+            route_query(None, query)
 
 
 def test_query_only_routing_does_not_prepend_symbol_text() -> None:
@@ -234,8 +234,19 @@ def test_symbol_plus_query_unknown_symbol_with_mentions_in_query() -> None:
     )
 
 
-def test_empty_inputs_default_to_spy() -> None:
-    assert route_query(None, "   ") == "SPY ETF S&P 500 market news sentiment"
+def test_empty_inputs_raise_value_error() -> None:
+    with pytest.raises(ValueError):
+        route_query(None, None)
+    with pytest.raises(ValueError):
+        route_query("", "")
+    with pytest.raises(ValueError):
+        route_query("   ", "   ")
+    with pytest.raises(ValueError):
+        route_query(None, "   ")
+    with pytest.raises(ValueError):
+        route_query("\t\n", "\x00\x1f\x7f")
+    with pytest.raises(ValueError):
+        route_query(None, "@everyone")
 
 
 def test_sanitize_query_handles_none_and_empty() -> None:
