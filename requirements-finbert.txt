@@ -1,0 +1,6 @@
+# Optional FinBERT extras. Install with:
+#   pip install -r requirements-finbert.txt
+# Then set SENTIMENT_MODEL=finbert in .env to enable.
+transformers>=4.40
+torch>=2.2
+numpy>=1.26
