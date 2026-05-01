@@ -31,6 +31,36 @@ def test_news_article_is_frozen_with_expected_fields() -> None:
         article.title = "other"  # type: ignore[misc]
 
 
+def test_build_google_news_url_encodes_query() -> None:
+    url = google_news.build_google_news_url("AAPL earnings & guidance")
+
+    assert url == (
+        "https://news.google.com/rss/search?"
+        "q=AAPL+earnings+%26+guidance&hl=en-US&gl=US&ceid=US:en"
+    )
+
+
+def test_build_google_news_url_strips_and_encodes_unicode() -> None:
+    url = google_news.build_google_news_url("  café/股票  ")
+
+    assert "q=caf%C3%A9%2F%E8%82%A1%E7%A5%A8&" in url
+    assert " " not in url
+
+
+def test_build_google_news_url_passed_to_feedparser(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    captured: dict[str, str] = {}
+
+    def fake_parse(url: str) -> SimpleNamespace:
+        captured["url"] = url
+        return SimpleNamespace(entries=[])
+
+    monkeypatch.setattr(google_news, "feedparser", SimpleNamespace(parse=fake_parse))
+    google_news.fetch_google_news("hello world")
+
+    assert captured["url"] == google_news.build_google_news_url("hello world")
+    assert "q=hello+world&" in captured["url"]
+
+
 def test_fetch_google_news_parses_entries(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     entry = SimpleNamespace(
         title="Stocks rally",
