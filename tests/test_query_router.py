@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from news_sentiment_scanner.signals.query_router import (
+    DEFAULT_SYMBOL,
     SYMBOL_QUERIES,
     normalize_symbol,
     route_query,
@@ -102,6 +103,37 @@ def test_unknown_symbol_fallback_respects_query_cap() -> None:
 def test_query_only_routing_sanitizes_mentions_and_controls() -> None:
     assert sanitize_query("Fed <@123> rates\x00 @everyone") == "Fed rates"
     assert route_query(None, "Fed rates") == "Fed rates"
+
+
+def test_query_only_routing_returns_plain_text() -> None:
+    assert route_query(None, "ECB rate decision") == "ECB rate decision"
+    assert route_query("", "ECB rate decision") == "ECB rate decision"
+
+
+def test_query_only_routing_collapses_whitespace() -> None:
+    assert route_query(None, "  Fed\tminutes\nrelease  ") == "Fed minutes release"
+
+
+def test_query_only_routing_strips_all_mention_kinds() -> None:
+    assert route_query(None, "<@1> <@!2> <#3> <@&4> </c:5> <:e:6> <a:e:7> tariffs @everyone @here") == "tariffs"
+
+
+def test_query_only_routing_caps_length() -> None:
+    assert route_query(None, "y" * 500) == "y" * 200
+
+
+def test_query_only_routing_blank_falls_back_to_default_symbol() -> None:
+    assert route_query(None, "") == SYMBOL_QUERIES[DEFAULT_SYMBOL]
+    assert route_query(None, None) == SYMBOL_QUERIES[DEFAULT_SYMBOL]
+    assert route_query(None, "<@123> @everyone") == SYMBOL_QUERIES[DEFAULT_SYMBOL]
+    assert route_query(None, "\x00\x1f\x7f") == SYMBOL_QUERIES[DEFAULT_SYMBOL]
+
+
+def test_query_only_routing_does_not_prepend_symbol_text() -> None:
+    result = route_query(None, "oil supply shock")
+    assert result == "oil supply shock"
+    for symbol_query in SYMBOL_QUERIES.values():
+        assert symbol_query not in result
 
 
 def test_symbol_plus_query_combines_inputs() -> None:
