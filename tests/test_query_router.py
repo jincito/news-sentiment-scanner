@@ -49,6 +49,13 @@ def test_known_symbol_routing() -> None:
 
 def test_unknown_symbol_fallback() -> None:
     assert route_query("ABC", None) == "ABC market news sentiment"
+    assert route_query("abc", None) == "ABC market news sentiment"
+    assert route_query(" tsla ", None) == "TSLA market news sentiment"
+    assert "ABC" not in SYMBOL_QUERIES
+
+
+def test_unknown_symbol_fallback_combines_with_query() -> None:
+    assert route_query("TSLA", "earnings") == "TSLA market news sentiment earnings"
 
 
 def test_query_only_routing_sanitizes_mentions_and_controls() -> None:
