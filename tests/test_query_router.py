@@ -64,6 +64,36 @@ def test_empty_inputs_default_to_spy() -> None:
     assert route_query(None, "   ") == "SPY ETF S&P 500 market news sentiment"
 
 
+def test_sanitize_query_handles_none_and_empty() -> None:
+    assert sanitize_query(None) is None
+    assert sanitize_query("") is None
+    assert sanitize_query("   ") is None
+    assert sanitize_query("\x00\x01\x7f") is None
+
+
+def test_sanitize_query_strips_mentions() -> None:
+    assert sanitize_query("hello <@123456> world") == "hello world"
+    assert sanitize_query("<@!42> ping <#999> <@&7>") == "ping"
+    assert sanitize_query("hi @everyone and @here") == "hi and"
+
+
+def test_sanitize_query_collapses_whitespace_and_controls() -> None:
+    assert sanitize_query("a\tb\nc  d") == "a b c d"
+    assert sanitize_query("Fed\x00rates\x1fnow") == "Fed rates now"
+
+
+def test_sanitize_query_caps_length() -> None:
+    long = "x" * 500
+    result = sanitize_query(long)
+    assert result is not None
+    assert len(result) == 200
+    assert sanitize_query(long, max_length=10) == "x" * 10
+
+
+def test_sanitize_query_custom_max_length_strips_trailing_space() -> None:
+    assert sanitize_query("hello world", max_length=6) == "hello"
+
+
 def test_normalize_symbol() -> None:
     assert normalize_symbol(" xauusd ") == "XAUUSD"
     assert normalize_symbol("nq") == "NQ"
