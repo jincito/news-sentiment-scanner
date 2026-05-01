@@ -75,6 +75,30 @@ def test_unknown_symbol_fallback_combines_with_query() -> None:
     assert route_query("TSLA", "earnings") == "TSLA market news sentiment earnings"
 
 
+def test_unknown_symbol_fallback_ignores_blank_and_sanitized_queries() -> None:
+    assert route_query("TSLA", "") == "TSLA market news sentiment"
+    assert route_query("TSLA", "   ") == "TSLA market news sentiment"
+    assert route_query("TSLA", "\x00\x1f\x7f") == "TSLA market news sentiment"
+    assert route_query("TSLA", "<@123> @everyone") == "TSLA market news sentiment"
+
+
+def test_unknown_symbol_fallback_normalizes_whitespace_in_symbol() -> None:
+    assert route_query("ts la", None) == "TSLA market news sentiment"
+    assert route_query("\tnvda\n", None) == "NVDA market news sentiment"
+
+
+def test_unknown_symbol_fallback_strips_mentions_in_combined_query() -> None:
+    assert route_query("TSLA", "<@1> earnings beat") == (
+        "TSLA market news sentiment earnings beat"
+    )
+
+
+def test_unknown_symbol_fallback_respects_query_cap() -> None:
+    long_query = "x" * 500
+    result = route_query("TSLA", long_query)
+    assert result == "TSLA market news sentiment " + "x" * 200
+
+
 def test_query_only_routing_sanitizes_mentions_and_controls() -> None:
     assert sanitize_query("Fed <@123> rates\x00 @everyone") == "Fed rates"
     assert route_query(None, "Fed rates") == "Fed rates"
