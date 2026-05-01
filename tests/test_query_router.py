@@ -77,6 +77,23 @@ def test_sanitize_query_strips_mentions() -> None:
     assert sanitize_query("hi @everyone and @here") == "hi and"
 
 
+def test_sanitize_query_strips_slash_command_mentions() -> None:
+    assert sanitize_query("run </market-sentiment:123456> now") == "run now"
+    assert sanitize_query("</help:1>") is None
+
+
+def test_sanitize_query_strips_custom_emojis() -> None:
+    assert sanitize_query("Fed <:pepe:123456789> rates") == "Fed rates"
+    assert sanitize_query("hype <a:dance:987654> incoming") == "hype incoming"
+    assert sanitize_query("<:a:1><a:b:2>") is None
+
+
+def test_route_query_strips_mentions_in_combined_input() -> None:
+    assert route_query("ES", "<@123> hawkish @everyone") == (
+        "S&P 500 futures market news sentiment hawkish"
+    )
+
+
 def test_sanitize_query_collapses_whitespace_and_controls() -> None:
     assert sanitize_query("a\tb\nc  d") == "a b c d"
     assert sanitize_query("Fed\x00rates\x1fnow") == "Fed rates now"

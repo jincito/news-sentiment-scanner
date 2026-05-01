@@ -21,7 +21,12 @@ SYMBOL_QUERIES: dict[str, str] = {
 }
 DEFAULT_SYMBOL = "SPY"
 
-MENTION_RE = re.compile(r"<[@#][!&]?\d+>|@(everyone|here)")
+MENTION_RE = re.compile(
+    r"<[@#][!&]?\d+>"
+    r"|</[\w-]+:\d+>"
+    r"|<a?:[\w-]+:\d+>"
+    r"|@(everyone|here)"
+)
 SPACE_RE = re.compile(r"\s+")
 
 
