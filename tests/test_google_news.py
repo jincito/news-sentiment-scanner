@@ -89,3 +89,63 @@ def test_fetch_google_news_empty_entries(monkeypatch) -> None:  # type: ignore[n
     monkeypatch.setattr(google_news, "feedparser", SimpleNamespace(parse=lambda _url: SimpleNamespace(entries=[])))
 
     assert google_news.fetch_google_news("query") == []
+
+
+def test_fetch_google_news_returns_empty_when_feedparser_missing(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(google_news, "feedparser", None)
+
+    assert google_news.fetch_google_news("query") == []
+
+
+def test_fetch_google_news_returns_empty_on_parse_exception(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    def boom(_url: str) -> SimpleNamespace:
+        raise RuntimeError("network down")
+
+    monkeypatch.setattr(google_news, "feedparser", SimpleNamespace(parse=boom))
+
+    assert google_news.fetch_google_news("query") == []
+
+
+def test_fetch_google_news_honors_limit(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    entries = [
+        SimpleNamespace(title=f"t{i}", link=f"https://example.com/{i}", summary="")
+        for i in range(5)
+    ]
+    monkeypatch.setattr(
+        google_news,
+        "feedparser",
+        SimpleNamespace(parse=lambda _url: SimpleNamespace(entries=entries)),
+    )
+
+    articles = google_news.fetch_google_news("query", limit=2)
+
+    assert [a.title for a in articles] == ["t0", "t1"]
+
+
+def test_fetch_google_news_skips_entry_missing_title_and_link(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    skipped = SimpleNamespace(title="", link="", summary="")
+    kept = SimpleNamespace(title="keep", link="https://example.com", summary="")
+    monkeypatch.setattr(
+        google_news,
+        "feedparser",
+        SimpleNamespace(parse=lambda _url: SimpleNamespace(entries=[skipped, kept])),
+    )
+
+    articles = google_news.fetch_google_news("query")
+
+    assert len(articles) == 1
+    assert articles[0].title == "keep"
+
+
+def test_fetch_google_news_uses_untitled_when_only_link_present(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    entry = SimpleNamespace(title="", link="https://example.com", summary="")
+    monkeypatch.setattr(
+        google_news,
+        "feedparser",
+        SimpleNamespace(parse=lambda _url: SimpleNamespace(entries=[entry])),
+    )
+
+    articles = google_news.fetch_google_news("query")
+
+    assert articles[0].title == "Untitled"
+    assert articles[0].link == "https://example.com"
