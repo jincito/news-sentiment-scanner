@@ -20,6 +20,7 @@ def test_symbol_queries_include_mvp_markets() -> None:
     assert SYMBOL_QUERIES["CL"] == "crude oil futures market news sentiment"
     assert SYMBOL_QUERIES["BTC"] == "Bitcoin crypto market news sentiment"
     assert SYMBOL_QUERIES["ETH"] == "Ethereum crypto market news sentiment"
+    assert SYMBOL_QUERIES["TRUMP"] == "Trump policy tariffs markets news sentiment"
 
 
 def test_symbol_query_keys_are_normalized() -> None:
@@ -42,6 +43,8 @@ def test_known_symbol_routing() -> None:
     assert route_query(" Btc ", None) == "Bitcoin crypto market news sentiment"
     assert route_query("eth", None) == "Ethereum crypto market news sentiment"
     assert route_query(" Eth ", None) == "Ethereum crypto market news sentiment"
+    assert route_query("trump", None) == "Trump policy tariffs markets news sentiment"
+    assert route_query(" Trump ", None) == "Trump policy tariffs markets news sentiment"
 
 
 def test_unknown_symbol_fallback() -> None:
