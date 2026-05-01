@@ -37,6 +37,8 @@ def test_known_symbol_routing() -> None:
     assert route_query(" Gc ", None) == "gold futures market news sentiment"
     assert route_query("cl", None) == "crude oil futures market news sentiment"
     assert route_query(" Cl ", None) == "crude oil futures market news sentiment"
+    assert route_query("btc", None) == "Bitcoin crypto market news sentiment"
+    assert route_query(" Btc ", None) == "Bitcoin crypto market news sentiment"
 
 
 def test_unknown_symbol_fallback() -> None:
