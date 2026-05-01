@@ -78,6 +78,23 @@ def test_fetch_google_news_parses_entries(monkeypatch) -> None:  # type: ignore[
     assert articles[0].published_at.year == 1970
 
 
+def test_fetch_google_news_parses_and_strips_title(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    entry = SimpleNamespace(
+        title="  Stocks rally on Fed news  ",
+        link="https://example.com/a",
+        summary="",
+    )
+    monkeypatch.setattr(
+        google_news,
+        "feedparser",
+        SimpleNamespace(parse=lambda _url: SimpleNamespace(entries=[entry])),
+    )
+
+    articles = google_news.fetch_google_news("query")
+
+    assert articles[0].title == "Stocks rally on Fed news"
+
+
 def test_fetch_google_news_missing_source_fallback(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     entry = SimpleNamespace(title="No source", link="https://example.com", summary="")
     monkeypatch.setattr(google_news, "feedparser", SimpleNamespace(parse=lambda _url: SimpleNamespace(entries=[entry])))
