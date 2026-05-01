@@ -17,6 +17,7 @@ def test_symbol_queries_include_mvp_markets() -> None:
     assert SYMBOL_QUERIES["DAX"] == "DAX German stock market news sentiment"
     assert SYMBOL_QUERIES["XAUUSD"] == "gold XAUUSD market news sentiment"
     assert SYMBOL_QUERIES["GC"] == "gold futures market news sentiment"
+    assert SYMBOL_QUERIES["CL"] == "crude oil futures market news sentiment"
     assert SYMBOL_QUERIES["BTC"] == "Bitcoin crypto market news sentiment"
 
 
@@ -34,6 +35,8 @@ def test_known_symbol_routing() -> None:
     assert route_query(" XauUsd ", None) == "gold XAUUSD market news sentiment"
     assert route_query("gc", None) == "gold futures market news sentiment"
     assert route_query(" Gc ", None) == "gold futures market news sentiment"
+    assert route_query("cl", None) == "crude oil futures market news sentiment"
+    assert route_query(" Cl ", None) == "crude oil futures market news sentiment"
 
 
 def test_unknown_symbol_fallback() -> None:
