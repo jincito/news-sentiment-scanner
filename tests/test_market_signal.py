@@ -152,6 +152,20 @@ def test_classify_signal_does_not_return_bearish_above_threshold(score):
     )
 
 
+@pytest.mark.parametrize("score", [-0.3499, -0.2, 0.0, 0.2, 0.3499])
+@pytest.mark.parametrize(
+    ("confidence", "dispersion"),
+    [(0.4, 0.0), (0.8, 0.6), (1.0, 0.2)],
+)
+def test_classify_signal_maps_neutral_scores_to_neutral_sentiment(
+    score, confidence, dispersion
+):
+    assert (
+        classify_signal(score=score, confidence=confidence, dispersion=dispersion)
+        is MarketSignal.NEUTRAL_SENTIMENT
+    )
+
+
 def test_classify_signal_low_confidence_takes_precedence_over_dispersion():
     assert (
         classify_signal(score=0.9, confidence=0.39, dispersion=0.9)
