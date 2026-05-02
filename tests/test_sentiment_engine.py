@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+import pytest
+
+from news_sentiment_scanner.models.sentiment_engine import SentimentEngine
+from news_sentiment_scanner.models.vader_model import label_for_score
+
+
+def test_vader_returns_valid_result() -> None:
+    engine = SentimentEngine("vader")
+    result = engine.score_texts(["Stocks rally higher on growth optimism"])
+
+    assert -1.0 <= result.score <= 1.0
+    assert result.label in {"bullish", "bearish", "neutral"}
+    assert 0.0 <= result.confidence <= 1.0
+    assert engine.model_name == "vader"
+    assert result.model_name == "vader"
+
+
+def test_finbert_falls_back_to_vader_without_optional_dependencies() -> None:
+    engine = SentimentEngine("finbert")
+    result = engine.score_texts(["Markets decline on risk fears"])
+
+    assert engine.model_name == "vader"
+    assert result.model_name == "vader"
+
+
+def test_sentiment_engine_rejects_invalid_model() -> None:
+    with pytest.raises(ValueError, match="Unsupported sentiment model"):
+        SentimentEngine("textblob")
+
+
+def test_threshold_labels() -> None:
+    assert label_for_score(0.35) == "bullish"
+    assert label_for_score(-0.35) == "bearish"
+    assert label_for_score(0.1) == "neutral"
+
+
+def test_bullish_threshold_boundaries() -> None:
+    assert label_for_score(0.35) == "bullish"
+    assert label_for_score(0.36) == "bullish"
+    assert label_for_score(1.0) == "bullish"
+    assert label_for_score(0.3499) != "bullish"
