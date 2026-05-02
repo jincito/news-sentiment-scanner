@@ -58,6 +58,11 @@ def test_classify_signal_returns_neutral_in_band(score):
     )
 
 
+def test_low_confidence_member_exists():
+    assert MarketSignal.LOW_CONFIDENCE.value == "low confidence"
+    assert MarketSignal("low confidence") is MarketSignal.LOW_CONFIDENCE
+
+
 def test_mixed_sentiment_member_exists():
     assert MarketSignal.MIXED_SENTIMENT.value == "mixed sentiment"
     assert MarketSignal("mixed sentiment") is MarketSignal.MIXED_SENTIMENT
