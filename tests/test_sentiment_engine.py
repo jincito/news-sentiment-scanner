@@ -60,6 +60,31 @@ def test_finbert_falls_back_to_vader_without_optional_dependencies(
     assert result.model_name == "vader"
 
 
+def test_finbert_missing_dependency_does_not_raise(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import builtins
+    import logging
+
+    real_import = builtins.__import__
+
+    def fake_import(name: str, *args: object, **kwargs: object) -> object:
+        if name == "transformers":
+            raise ImportError("no transformers")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+
+    with caplog.at_level(logging.WARNING, logger="news_sentiment_scanner.models.sentiment_engine"):
+        engine = SentimentEngine("finbert")
+        result = engine.score_texts(["Markets steady ahead of data"])
+
+    assert engine.model_name == "vader"
+    assert result.model_name == "vader"
+    assert any("FinBERT unavailable" in record.message for record in caplog.records)
+
+
 def test_finbert_falls_back_to_vader_when_pipeline_load_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
