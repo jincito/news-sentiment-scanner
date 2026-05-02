@@ -110,6 +110,27 @@ def test_classify_signal_mixed_overrides_score_when_dispersion_above_threshold(s
     )
 
 
+def test_bullish_sentiment_member_exists():
+    assert MarketSignal.BULLISH_SENTIMENT.value == "bullish sentiment"
+    assert MarketSignal("bullish sentiment") is MarketSignal.BULLISH_SENTIMENT
+
+
+@pytest.mark.parametrize("score", [0.35, 0.3501, 0.5, 0.9, 1.0])
+def test_classify_signal_returns_bullish_at_or_above_threshold(score):
+    assert (
+        classify_signal(score=score, confidence=0.8, dispersion=0.2)
+        is MarketSignal.BULLISH_SENTIMENT
+    )
+
+
+@pytest.mark.parametrize("score", [0.3499, 0.34, 0.0, -0.34])
+def test_classify_signal_does_not_return_bullish_below_threshold(score):
+    assert (
+        classify_signal(score=score, confidence=0.8, dispersion=0.2)
+        is not MarketSignal.BULLISH_SENTIMENT
+    )
+
+
 def test_classify_signal_low_confidence_takes_precedence_over_dispersion():
     assert (
         classify_signal(score=0.9, confidence=0.39, dispersion=0.9)
