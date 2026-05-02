@@ -41,3 +41,10 @@ def test_bullish_threshold_boundaries() -> None:
     assert label_for_score(0.36) == "bullish"
     assert label_for_score(1.0) == "bullish"
     assert label_for_score(0.3499) != "bullish"
+
+
+def test_bearish_threshold_boundaries() -> None:
+    assert label_for_score(-0.35) == "bearish"
+    assert label_for_score(-0.36) == "bearish"
+    assert label_for_score(-1.0) == "bearish"
+    assert label_for_score(-0.3499) != "bearish"
