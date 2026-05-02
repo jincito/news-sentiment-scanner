@@ -82,3 +82,28 @@ def test_classify_signal_does_not_return_mixed_at_or_below_threshold(dispersion)
         classify_signal(score=0.5, confidence=0.8, dispersion=dispersion)
         is not MarketSignal.MIXED_SENTIMENT
     )
+
+
+@pytest.mark.parametrize("confidence", [0.0, 0.1, 0.39, 0.3999])
+def test_classify_signal_returns_low_confidence_below_threshold(confidence):
+    assert (
+        classify_signal(score=0.5, confidence=confidence, dispersion=0.2)
+        is MarketSignal.LOW_CONFIDENCE
+    )
+
+
+@pytest.mark.parametrize("confidence", [0.4, 0.5, 1.0])
+def test_classify_signal_does_not_return_low_confidence_at_or_above_threshold(
+    confidence,
+):
+    assert (
+        classify_signal(score=0.5, confidence=confidence, dispersion=0.2)
+        is not MarketSignal.LOW_CONFIDENCE
+    )
+
+
+def test_classify_signal_low_confidence_takes_precedence_over_dispersion():
+    assert (
+        classify_signal(score=0.9, confidence=0.39, dispersion=0.9)
+        is MarketSignal.LOW_CONFIDENCE
+    )
