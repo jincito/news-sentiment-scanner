@@ -17,6 +17,28 @@ def test_vader_returns_valid_result() -> None:
     assert result.model_name == "vader"
 
 
+def test_finbert_uses_real_scoring_when_dependencies_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from news_sentiment_scanner.models import finbert_model as finbert_module
+
+    def fake_pipeline() -> object:
+        return lambda texts: [{"label": "positive", "score": 0.9} for _ in texts]
+
+    monkeypatch.setattr(
+        finbert_module.FinBertSentimentModel,
+        "_default_pipeline_factory",
+        staticmethod(fake_pipeline),
+    )
+
+    engine = SentimentEngine("finbert")
+    result = engine.score_texts(["Markets rally on strong earnings"])
+
+    assert engine.model_name == "finbert"
+    assert result.model_name == "finbert"
+    assert result.score > 0
+
+
 def test_finbert_falls_back_to_vader_without_optional_dependencies(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
