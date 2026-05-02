@@ -102,6 +102,14 @@ def test_classify_signal_does_not_return_low_confidence_at_or_above_threshold(
     )
 
 
+@pytest.mark.parametrize("score", [-0.9, -0.35, 0.0, 0.35, 0.9])
+def test_classify_signal_mixed_overrides_score_when_dispersion_above_threshold(score):
+    assert (
+        classify_signal(score=score, confidence=0.8, dispersion=0.61)
+        is MarketSignal.MIXED_SENTIMENT
+    )
+
+
 def test_classify_signal_low_confidence_takes_precedence_over_dispersion():
     assert (
         classify_signal(score=0.9, confidence=0.39, dispersion=0.9)
