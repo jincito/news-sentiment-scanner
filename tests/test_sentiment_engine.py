@@ -60,6 +60,29 @@ def test_finbert_falls_back_to_vader_without_optional_dependencies(
     assert result.model_name == "vader"
 
 
+def test_finbert_falls_back_to_vader_when_pipeline_load_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from news_sentiment_scanner.models import finbert_model as finbert_module
+
+    def failing_factory() -> object:
+        raise RuntimeError("model files missing")
+
+    monkeypatch.setattr(
+        finbert_module.FinBertSentimentModel,
+        "_default_pipeline_factory",
+        staticmethod(failing_factory),
+    )
+
+    engine = SentimentEngine("finbert")
+    assert engine.model_name == "finbert"
+
+    result = engine.score_texts(["Markets rally on strong earnings"])
+
+    assert engine.model_name == "vader"
+    assert result.model_name == "vader"
+
+
 def test_sentiment_engine_rejects_invalid_model() -> None:
     with pytest.raises(ValueError, match="Unsupported sentiment model"):
         SentimentEngine("textblob")

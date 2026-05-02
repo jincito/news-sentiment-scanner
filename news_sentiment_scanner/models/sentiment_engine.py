@@ -32,8 +32,16 @@ class SentimentEngine:
         return VaderSentimentModel()
 
     def score_texts(self, texts: list[str]) -> SentimentResult:
-        scorer = self._model.score_texts
-        return scorer(texts)
+        try:
+            return self._model.score_texts(texts)
+        except Exception:
+            if isinstance(self._model, VaderSentimentModel):
+                raise
+            logger.warning(
+                "FinBERT scoring failed; falling back to VADER", exc_info=True
+            )
+            self._model = VaderSentimentModel()
+            return self._model.score_texts(texts)
 
     @property
     def model_name(self) -> str:
