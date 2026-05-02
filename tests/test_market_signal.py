@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import pytest
+
+from news_sentiment_scanner.signals.market_signal import MarketSignal, classify_signal
+
+
+def test_market_signal_is_strenum():
+    assert isinstance(MarketSignal.BULLISH_SENTIMENT, str)
+    assert MarketSignal.BULLISH_SENTIMENT == "bullish sentiment"
+
+
+def test_market_signal_members():
+    assert {m.value for m in MarketSignal} == {
+        "bullish sentiment",
+        "bearish sentiment",
+        "neutral sentiment",
+        "mixed sentiment",
+        "low confidence",
+    }
+
+
+def test_market_signal_values_are_non_trading_labels():
+    for member in MarketSignal:
+        assert "buy" not in member.value
+        assert "sell" not in member.value
+        assert "order" not in member.value
+
+
+@pytest.mark.parametrize(
+    ("score", "confidence", "dispersion", "expected"),
+    [
+        (0.5, 0.8, 0.2, MarketSignal.BULLISH_SENTIMENT),
+        (-0.5, 0.8, 0.2, MarketSignal.BEARISH_SENTIMENT),
+        (0.0, 0.8, 0.2, MarketSignal.NEUTRAL_SENTIMENT),
+        (0.35, 0.8, 0.2, MarketSignal.BULLISH_SENTIMENT),
+        (-0.35, 0.8, 0.2, MarketSignal.BEARISH_SENTIMENT),
+        (0.9, 0.8, 0.7, MarketSignal.MIXED_SENTIMENT),
+        (0.9, 0.3, 0.2, MarketSignal.LOW_CONFIDENCE),
+        (0.9, 0.4, 0.2, MarketSignal.BULLISH_SENTIMENT),
+        (0.9, 0.39, 0.7, MarketSignal.LOW_CONFIDENCE),
+    ],
+)
+def test_classify_signal(score, confidence, dispersion, expected):
+    assert classify_signal(score, confidence, dispersion) is expected
