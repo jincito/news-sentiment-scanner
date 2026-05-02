@@ -56,3 +56,24 @@ def test_classify_signal_returns_neutral_in_band(score):
         classify_signal(score, confidence=0.8, dispersion=0.2)
         is MarketSignal.NEUTRAL_SENTIMENT
     )
+
+
+def test_mixed_sentiment_member_exists():
+    assert MarketSignal.MIXED_SENTIMENT.value == "mixed sentiment"
+    assert MarketSignal("mixed sentiment") is MarketSignal.MIXED_SENTIMENT
+
+
+@pytest.mark.parametrize("dispersion", [0.61, 0.75, 1.0])
+def test_classify_signal_returns_mixed_when_dispersion_above_threshold(dispersion):
+    assert (
+        classify_signal(score=0.5, confidence=0.8, dispersion=dispersion)
+        is MarketSignal.MIXED_SENTIMENT
+    )
+
+
+@pytest.mark.parametrize("dispersion", [0.6, 0.59, 0.0])
+def test_classify_signal_does_not_return_mixed_at_or_below_threshold(dispersion):
+    assert (
+        classify_signal(score=0.5, confidence=0.8, dispersion=dispersion)
+        is not MarketSignal.MIXED_SENTIMENT
+    )
