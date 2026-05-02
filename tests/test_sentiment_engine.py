@@ -48,3 +48,11 @@ def test_bearish_threshold_boundaries() -> None:
     assert label_for_score(-0.36) == "bearish"
     assert label_for_score(-1.0) == "bearish"
     assert label_for_score(-0.3499) != "bearish"
+
+
+def test_neutral_label_for_intermediate_scores() -> None:
+    assert label_for_score(0.0) == "neutral"
+    assert label_for_score(0.3499) == "neutral"
+    assert label_for_score(-0.3499) == "neutral"
+    assert label_for_score(0.34) == "neutral"
+    assert label_for_score(-0.34) == "neutral"
