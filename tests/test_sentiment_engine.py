@@ -65,6 +65,20 @@ def test_sentiment_engine_rejects_invalid_model() -> None:
         SentimentEngine("textblob")
 
 
+def test_sentiment_engine_defaults_to_configured_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from news_sentiment_scanner.config import settings as settings_module
+    from news_sentiment_scanner.models import sentiment_engine as engine_module
+
+    fake_settings = settings_module.Settings(_env_file=None, sentiment_model="vader")
+    monkeypatch.setattr(engine_module, "get_settings", lambda: fake_settings)
+
+    engine = SentimentEngine()
+
+    assert engine.model_name == "vader"
+
+
 def test_threshold_labels() -> None:
     assert label_for_score(0.35) == "bullish"
     assert label_for_score(-0.35) == "bearish"
