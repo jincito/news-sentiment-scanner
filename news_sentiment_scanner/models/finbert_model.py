@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 from news_sentiment_scanner.models.types import SentimentResult, label_for_score
 
 
@@ -10,29 +13,41 @@ def _clamp(value: float, lower: float, upper: float) -> float:
 
 
 class FinBertSentimentModel:
-    """Load FinBERT dependencies only when explicitly configured."""
+    """Defer FinBERT pipeline construction until the first scoring call."""
 
     model_name = "finbert"
 
-    def __init__(self) -> None:
-        try:
-            from transformers import pipeline
-        except Exception as exc:  # pragma: no cover - depends on optional package.
-            raise RuntimeError("FinBERT dependencies are not installed") from exc
+    def __init__(self, pipeline_factory: Callable[[], Any] | None = None) -> None:
+        self._pipeline_factory = pipeline_factory or self._default_pipeline_factory
+        self._pipeline: Any = None
+        if pipeline_factory is None:
+            try:
+                import transformers  # noqa: F401
+            except Exception as exc:
+                raise RuntimeError("FinBERT dependencies are not installed") from exc
 
-        self._pipeline = pipeline(
+    @staticmethod
+    def _default_pipeline_factory() -> Any:
+        from transformers import pipeline
+
+        return pipeline(
             "sentiment-analysis",
             model="ProsusAI/finbert",
             tokenizer="ProsusAI/finbert",
             model_kwargs={"local_files_only": True},
         )
 
+    def _get_pipeline(self) -> Any:
+        if self._pipeline is None:
+            self._pipeline = self._pipeline_factory()
+        return self._pipeline
+
     def score_texts(self, texts: list[str]) -> SentimentResult:
         usable_texts = [text[:512] for text in texts if text.strip()]
         if not usable_texts:
             return SentimentResult(0.0, "neutral", 0.0, self.model_name, 0, "No text available.")
 
-        results = self._pipeline(usable_texts)
+        results = self._get_pipeline()(usable_texts)
         mapped: list[float] = []
         confidences: list[float] = []
         for item in results:

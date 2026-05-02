@@ -17,7 +17,20 @@ def test_vader_returns_valid_result() -> None:
     assert result.model_name == "vader"
 
 
-def test_finbert_falls_back_to_vader_without_optional_dependencies() -> None:
+def test_finbert_falls_back_to_vader_without_optional_dependencies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name: str, *args: object, **kwargs: object) -> object:
+        if name == "transformers":
+            raise ImportError("no transformers")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+
     engine = SentimentEngine("finbert")
     result = engine.score_texts(["Markets decline on risk fears"])
 
