@@ -7,6 +7,7 @@ import pytest
 from news_sentiment_scanner.ingestion.google_news import NewsArticle
 from news_sentiment_scanner.models.types import SentimentResult
 from news_sentiment_scanner.signals.aggregator import (
+    ScoredArticle,
     aggregate_sentiment,
     deduplicate_articles,
     report_from_dict,
@@ -234,3 +235,44 @@ def test_mixed_sentiment_classification() -> None:
     )
 
     assert report.signal in {MarketSignal.MIXED_SENTIMENT, MarketSignal.LOW_CONFIDENCE}
+
+
+def _make_scored_article() -> ScoredArticle:
+    return ScoredArticle(
+        title="Headline",
+        link="https://example.com/a",
+        source="Example",
+        published_at=datetime(2026, 5, 2, tzinfo=UTC),
+        summary="summary",
+        score=0.5,
+        label="bullish",
+        confidence=0.8,
+    )
+
+
+def test_scored_article_is_frozen() -> None:
+    scored = _make_scored_article()
+
+    with pytest.raises(AttributeError):
+        scored.score = 0.9  # type: ignore[misc]
+
+
+def test_scored_article_fields() -> None:
+    scored = _make_scored_article()
+
+    assert scored.title == "Headline"
+    assert scored.link == "https://example.com/a"
+    assert scored.source == "Example"
+    assert scored.published_at == datetime(2026, 5, 2, tzinfo=UTC)
+    assert scored.summary == "summary"
+    assert scored.score == 0.5
+    assert scored.label == "bullish"
+    assert scored.confidence == 0.8
+
+
+def test_scored_article_equality_by_value() -> None:
+    assert _make_scored_article() == _make_scored_article()
+
+
+def test_scored_article_is_hashable() -> None:
+    assert hash(_make_scored_article()) == hash(_make_scored_article())
