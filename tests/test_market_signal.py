@@ -43,3 +43,16 @@ def test_market_signal_values_are_non_trading_labels():
 )
 def test_classify_signal(score, confidence, dispersion, expected):
     assert classify_signal(score, confidence, dispersion) is expected
+
+
+def test_neutral_sentiment_member_exists():
+    assert MarketSignal.NEUTRAL_SENTIMENT.value == "neutral sentiment"
+    assert MarketSignal("neutral sentiment") is MarketSignal.NEUTRAL_SENTIMENT
+
+
+@pytest.mark.parametrize("score", [-0.3499, -0.1, 0.0, 0.1, 0.3499])
+def test_classify_signal_returns_neutral_in_band(score):
+    assert (
+        classify_signal(score, confidence=0.8, dispersion=0.2)
+        is MarketSignal.NEUTRAL_SENTIMENT
+    )
