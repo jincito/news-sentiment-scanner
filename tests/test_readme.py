@@ -27,3 +27,13 @@ def test_readme_has_mvp_scope_section():
     scope = text.split("## MVP Scope", 1)[1].split("\n## ", 1)[0].lower()
     for keyword in ("/market-sentiment", "google news", "vader", "sqlite", "cooldown"):
         assert keyword in scope, f"MVP Scope section must mention {keyword!r}"
+
+
+def test_readme_has_non_goals_section():
+    text = README.read_text(encoding="utf-8")
+    assert "## Non-Goals" in text, "README must include a Non-Goals section"
+    non_goals = text.split("## Non-Goals", 1)[1].split("\n## ", 1)[0].lower()
+    assert "trade" in non_goals or "trading" in non_goals, (
+        "Non-Goals section must state no live trading"
+    )
+    assert "broker" in non_goals, "Non-Goals section must state no broker execution"
