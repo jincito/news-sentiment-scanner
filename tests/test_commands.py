@@ -12,6 +12,7 @@ from news_sentiment_scanner.bot.commands import (
     MARKET_SENTIMENT_COOLDOWN_RATE,
     MARKET_SENTIMENT_COOLDOWN_SECONDS,
     MISSING_MARKET_SENTIMENT_INPUT_MESSAGE,
+    SENTIMENT_SCAN_FAILED_MESSAGE,
     MarketSentimentCog,
     MarketSentimentService,
     format_cooldown_message,
@@ -294,7 +295,45 @@ def test_market_sentiment_cog_sends_ephemeral_error_after_defer(tmp_path: Path) 
     assert interaction.response.deferred is True
     assert interaction.followup.messages == [
         {
-            "content": "I could not complete the sentiment scan. Check the bot logs for details.",
+            "content": SENTIMENT_SCAN_FAILED_MESSAGE,
+            "embed": None,
+            "ephemeral": True,
+        }
+    ]
+
+
+def test_sentiment_scan_failed_message_suggests_retry() -> None:
+    assert "try again" in SENTIMENT_SCAN_FAILED_MESSAGE.lower()
+
+
+def test_missing_input_message_includes_command_examples() -> None:
+    assert "/market-sentiment" in MISSING_MARKET_SENTIMENT_INPUT_MESSAGE
+    assert "symbol:NQ" in MISSING_MARKET_SENTIMENT_INPUT_MESSAGE
+    assert "query:" in MISSING_MARKET_SENTIMENT_INPUT_MESSAGE
+
+
+def test_market_sentiment_cog_handles_unexpected_value_error_gracefully(
+    tmp_path: Path,
+) -> None:
+    service = StubMarketSentimentService(error=ValueError("downstream parsing failed"))
+    cog = MarketSentimentCog(SimpleNamespace(), settings_for(tmp_path), service)
+    interaction = FakeInteraction()
+
+    async def run_command() -> None:
+        await cog.market_sentiment.callback(
+            cog,
+            interaction,
+            symbol="NQ",
+            query=None,
+            detail=False,
+        )
+
+    asyncio.run(run_command())
+
+    assert interaction.response.deferred is True
+    assert interaction.followup.messages == [
+        {
+            "content": SENTIMENT_SCAN_FAILED_MESSAGE,
             "embed": None,
             "ephemeral": True,
         }
