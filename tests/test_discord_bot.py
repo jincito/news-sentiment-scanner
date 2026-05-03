@@ -72,7 +72,34 @@ def test_sync_application_commands_uses_configured_guild(tmp_path: Path, caplog)
 
     assert bot.tree.copied_guilds[0].id == 12345
     assert bot.tree.synced_guilds[0].id == 12345
-    assert "Synced 1 slash command(s) to guild 12345" in caplog.messages
+    assert "Synced 1 slash command(s) to guild 12345: ['market-sentiment']" in caplog.messages
+
+
+def test_sync_application_commands_logs_command_names_from_app_command_objects(
+    tmp_path: Path,
+    caplog,
+) -> None:  # type: ignore[no-untyped-def]
+    class FakeAppCommand:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+    class FakeTree:
+        def copy_global_to(self, *, guild: object) -> None:
+            pass
+
+        async def sync(self, *, guild: object | None = None) -> list[FakeAppCommand]:
+            return [FakeAppCommand("market-sentiment")]
+
+    bot = SimpleNamespace(tree=FakeTree())
+    fake_discord = SimpleNamespace(Object=lambda *, id: SimpleNamespace(id=id))
+    settings = settings_for(tmp_path, guild_id=99999)
+
+    with caplog.at_level(logging.INFO, logger=discord_bot.__name__):
+        asyncio.run(discord_bot.sync_application_commands(bot, settings, fake_discord))
+
+    assert (
+        "Synced 1 slash command(s) to guild 99999: ['market-sentiment']" in caplog.messages
+    )
 
 
 def test_sync_application_commands_uses_global_sync_without_guild(
@@ -103,7 +130,7 @@ def test_sync_application_commands_uses_global_sync_without_guild(
 
     assert bot.tree.copied_guilds == []
     assert bot.tree.sync_call_count == 1
-    assert "Synced 2 global slash command(s)" in caplog.messages
+    assert "Synced 2 global slash command(s): ['market-sentiment', 'health']" in caplog.messages
 
 
 def test_create_bot_registers_market_sentiment_during_setup(
@@ -184,7 +211,7 @@ def test_create_bot_registers_market_sentiment_during_setup(
     assert bot.tree.copied_guilds[0].id == 12345
     assert bot.tree.synced_guilds[0].id == 12345
     assert "Discord bot ready as test-bot#0001 (id=98765)" in caplog.messages
-    assert "Synced 1 slash command(s) to guild 12345" in caplog.messages
+    assert "Synced 1 slash command(s) to guild 12345: ['market-sentiment']" in caplog.messages
 
 
 def test_create_bot_loads_settings_through_get_settings(
