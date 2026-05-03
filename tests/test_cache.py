@@ -209,3 +209,32 @@ def test_cache_expiry(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-u
         row = conn.execute("SELECT key FROM cache WHERE key = ?", ("key",)).fetchone()
 
     assert row is None
+
+
+def test_cache_returns_value_just_before_ttl_expires(
+    tmp_path: Path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    now = 1000.0
+    monkeypatch.setattr(cache_module.time, "time", lambda: now)
+    cache = SqliteCache(tmp_path / "cache.sqlite")
+    cache.set("key", {"value": "ok"}, ttl_seconds=300)
+
+    monkeypatch.setattr(cache_module.time, "time", lambda: now + 299.999)
+    assert cache.get("key") == {"value": "ok"}
+
+
+def test_cache_treats_exact_expiry_boundary_as_expired(
+    tmp_path: Path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    now = 1000.0
+    monkeypatch.setattr(cache_module.time, "time", lambda: now)
+    cache = SqliteCache(tmp_path / "cache.sqlite")
+    cache.set("key", {"value": "ok"}, ttl_seconds=300)
+
+    monkeypatch.setattr(cache_module.time, "time", lambda: now + 300)
+    assert cache.get("key") is None
+
+    with sqlite3.connect(tmp_path / "cache.sqlite") as conn:
+        row = conn.execute("SELECT key FROM cache WHERE key = ?", ("key",)).fetchone()
+
+    assert row is None
