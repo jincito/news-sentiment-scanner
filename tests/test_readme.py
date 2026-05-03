@@ -1,0 +1,21 @@
+from pathlib import Path
+
+README = Path(__file__).resolve().parent.parent / "README.md"
+
+
+def test_readme_exists():
+    assert README.is_file()
+
+
+def test_readme_has_title():
+    first_line = README.read_text(encoding="utf-8").splitlines()[0].strip()
+    assert first_line == "# News Sentiment Scanner"
+
+
+def test_readme_has_short_description():
+    lines = [line.strip() for line in README.read_text(encoding="utf-8").splitlines()]
+    description_lines = [line for line in lines[1:5] if line]
+    assert description_lines, "README must include a short description after the title"
+    description = description_lines[0]
+    assert "sentiment" in description.lower()
+    assert len(description) <= 300
