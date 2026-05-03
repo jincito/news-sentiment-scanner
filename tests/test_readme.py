@@ -76,6 +76,20 @@ def test_finbert_requirements_file_exists_for_documented_install_command():
     )
 
 
+def test_readme_documents_env_example_copy_command():
+    text = README.read_text(encoding="utf-8")
+    assert "cp .env.example .env" in text, (
+        "README must document copying .env.example to .env for local configuration"
+    )
+
+
+def test_env_example_file_exists_for_documented_copy_command():
+    env_example = README.parent / ".env.example"
+    assert env_example.is_file(), (
+        "README documents `cp .env.example .env`; .env.example must exist at the repo root"
+    )
+
+
 def test_readme_has_non_goals_section():
     text = README.read_text(encoding="utf-8")
     assert "## Non-Goals" in text, "README must include a Non-Goals section"
