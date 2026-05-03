@@ -112,6 +112,28 @@ def test_readme_explains_each_env_example_variable():
         )
 
 
+def test_readme_has_discord_developer_portal_setup_section():
+    text = README.read_text(encoding="utf-8")
+    assert "## Discord Developer Portal Setup" in text, (
+        "README must include a Discord Developer Portal Setup section"
+    )
+    section = text.split("## Discord Developer Portal Setup", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+    for keyword in (
+        "discord.com/developers/applications",
+        "new application",
+        "bot",
+        "reset token",
+        "oauth2",
+        "applications.commands",
+        "discord_bot_token",
+        "discord_guild_id",
+    ):
+        assert keyword in lower, (
+            f"Discord Developer Portal Setup section must mention {keyword!r}"
+        )
+
+
 def test_readme_has_non_goals_section():
     text = README.read_text(encoding="utf-8")
     assert "## Non-Goals" in text, "README must include a Non-Goals section"

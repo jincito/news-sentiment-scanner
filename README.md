@@ -54,13 +54,19 @@ Each variable in `.env.example` controls a specific part of the bot. Copy the fi
 - `ENABLE_ARTICLE_SCRAPING` (default `false`): When `true`, the scanner fetches each article body in addition to the RSS title and summary. Off by default to keep responses fast and avoid hitting upstream sites.
 - `LOG_LEVEL` (default `INFO`): Standard Python logging level used by the bot. Accepts `DEBUG`, `INFO`, `WARNING`, or `ERROR`.
 
-## Discord Setup
+## Discord Developer Portal Setup
 
-1. Open the Discord Developer Portal.
-2. Create an application, then create a bot for it.
-3. Copy the bot token into `.env` as `DISCORD_BOT_TOKEN`.
-4. Invite the bot to your test server with the `bot` and `applications.commands` scopes.
-5. For fast local command updates, copy the server ID into `DISCORD_GUILD_ID`.
+Follow these steps to register a Discord application, create a bot user, and invite it to your test server.
+
+1. Open the Discord Developer Portal at https://discord.com/developers/applications and sign in with your Discord account.
+2. Click **New Application**, give it a name (for example, `news-sentiment-scanner-dev`), accept the developer terms, and click **Create**.
+3. In the left sidebar, open the **Bot** tab. Click **Add Bot** if prompted, then **Yes, do it!** to confirm.
+4. Under **Privileged Gateway Intents**, leave **Presence Intent**, **Server Members Intent**, and **Message Content Intent** disabled. The MVP only uses slash commands and does not need these intents.
+5. Under the bot's username, click **Reset Token**, confirm, and copy the generated token. Paste it into `.env` as `DISCORD_BOT_TOKEN`. Treat the token as a secret and never commit it.
+6. In the left sidebar, open **OAuth2 -> URL Generator**. Under **Scopes**, check `bot` and `applications.commands`. Under **Bot Permissions**, check `Send Messages`, `Embed Links`, and `Use Slash Commands`.
+7. Copy the generated URL at the bottom of the page, open it in a browser, choose your test server, and click **Authorize**. You must have the **Manage Server** permission on the target server.
+8. In Discord, enable **Developer Mode** under **User Settings -> Advanced**, right-click your test server icon, and choose **Copy Server ID**. Paste the value into `.env` as `DISCORD_GUILD_ID` so slash commands register instantly to that one server. Leave it blank to register globally, which can take up to an hour to propagate.
+9. Start the bot with the run command below and confirm `/market-sentiment` appears in your test server's slash command list.
 
 ## Run
 
