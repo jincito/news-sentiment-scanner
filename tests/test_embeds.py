@@ -60,6 +60,41 @@ def test_build_sentiment_embed_contains_required_fields() -> None:
 
 
 @pytest.mark.parametrize(
+    ("score", "expected_value"),
+    [
+        (0.0, "+0.00 (-1.0 to 1.0)"),
+        (0.5, "+0.50 (-1.0 to 1.0)"),
+        (-0.5, "-0.50 (-1.0 to 1.0)"),
+        (1.0, "+1.00 (-1.0 to 1.0)"),
+        (-1.0, "-1.00 (-1.0 to 1.0)"),
+    ],
+)
+def test_build_sentiment_embed_score_field_uses_signed_decimal_formatting(
+    score: float, expected_value: str
+) -> None:
+    report = MarketSentimentReport(
+        symbol="NQ",
+        query="Nasdaq 100 futures market news sentiment",
+        overall_score=score,
+        overall_label="neutral",
+        confidence=0.5,
+        source_count=1,
+        signal=MarketSignal.NEUTRAL_SENTIMENT,
+        dispersion=0.0,
+        model_name="vader",
+        explanation="context",
+        articles=[],
+        generated_at=datetime.now(tz=UTC),
+    )
+
+    embed = build_sentiment_embed(report, detail=False)
+    score_field = next(field for field in embed.fields if field.name == "Score")
+
+    assert score_field.value == expected_value
+    assert score_field.inline is True
+
+
+@pytest.mark.parametrize(
     ("label", "expected_value"),
     [
         ("bullish", "Bullish"),
