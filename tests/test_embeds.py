@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
+
 from news_sentiment_scanner.bot.embeds import build_sentiment_embed
 from news_sentiment_scanner.signals.aggregator import MarketSentimentReport, ScoredArticle
 from news_sentiment_scanner.signals.market_signal import MarketSignal
@@ -81,6 +83,37 @@ def test_build_sentiment_embed_detail_includes_top_articles_capped_at_five() -> 
     assert len(article_fields) == 5
     assert article_fields[0].name.startswith("1. Headline 1")
     assert "Source1" in article_fields[0].value
+
+
+@pytest.mark.parametrize(
+    ("symbol", "query", "expected_title"),
+    [
+        ("NQ", "anything", "Market Sentiment: NQ"),
+        (None, "tech earnings outlook", "Market Sentiment: tech earnings outlook"),
+        ("XAUUSD", "gold price", "Market Sentiment: XAUUSD"),
+    ],
+)
+def test_build_sentiment_embed_title_uses_symbol_or_query(
+    symbol: str | None, query: str, expected_title: str
+) -> None:
+    report = MarketSentimentReport(
+        symbol=symbol,
+        query=query,
+        overall_score=0.0,
+        overall_label="neutral",
+        confidence=0.5,
+        source_count=1,
+        signal=MarketSignal.NEUTRAL_SENTIMENT,
+        dispersion=0.0,
+        model_name="vader",
+        explanation="context",
+        articles=[],
+        generated_at=datetime.now(tz=UTC),
+    )
+
+    embed = build_sentiment_embed(report, detail=False)
+
+    assert embed.title == expected_title
 
 
 def test_build_sentiment_embed_detail_false_omits_articles() -> None:
