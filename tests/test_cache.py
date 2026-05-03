@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -121,6 +122,27 @@ def test_cache_set_clamps_negative_ttl_to_immediate_expiry(
     cache.set("key", {"value": "ok"}, ttl_seconds=-5)
 
     assert cache.get("key") is None
+
+
+def test_cache_set_serializes_value_as_json(tmp_path: Path) -> None:
+    db_path = tmp_path / "cache.sqlite"
+    cache = SqliteCache(db_path)
+    value = {
+        "symbol": "NQ",
+        "score": 0.42,
+        "articles": [{"title": "Fed holds rates", "score": 0.5}],
+        "missing": None,
+    }
+
+    cache.set("key", value, ttl_seconds=300)
+
+    with sqlite3.connect(db_path) as conn:
+        row = conn.execute("SELECT value FROM cache WHERE key = ?", ("key",)).fetchone()
+
+    assert row is not None
+    stored = row[0]
+    assert isinstance(stored, str)
+    assert json.loads(stored) == value
 
 
 def test_cache_missing_key(tmp_path: Path) -> None:
