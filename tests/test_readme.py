@@ -51,6 +51,14 @@ def test_readme_has_virtualenv_setup_commands():
     )
 
 
+def test_requirements_file_exists_for_documented_install_command():
+    requirements = README.parent / "requirements.txt"
+    assert requirements.is_file(), (
+        "README documents `pip install -r requirements.txt`; "
+        "requirements.txt must exist at the repo root"
+    )
+
+
 def test_readme_has_non_goals_section():
     text = README.read_text(encoding="utf-8")
     assert "## Non-Goals" in text, "README must include a Non-Goals section"
