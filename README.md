@@ -4,11 +4,12 @@ Local Discord MVP for scanning recent Google News RSS headlines and summaries, s
 
 ## MVP Scope
 
-- Discord slash command: `/market-sentiment`
-- Inputs: provide at least one of `symbol` or `query`; `detail` is optional
-- Google News RSS title and summary analysis by default
-- SQLite cache and local event storage in `data/cache.sqlite`
-- VADER sentiment by default, with optional FinBERT fallback support
+- Single Discord slash command: `/market-sentiment` with optional `symbol`, `query`, and `detail` arguments
+- Google News RSS title and summary analysis only (article body scraping disabled by default)
+- VADER sentiment scoring by default, with optional FinBERT fallback when its dependencies are installed
+- Local SQLite cache for repeated requests and an append-only local event store in `data/cache.sqlite`
+- Per-user slash command cooldown of 1 use per 30 seconds
+- Discord embed response with overall sentiment, score, confidence, sources scanned, signal, query used, and last updated
 
 ## Non-Goals
 

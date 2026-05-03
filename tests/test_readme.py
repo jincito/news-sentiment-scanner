@@ -19,3 +19,11 @@ def test_readme_has_short_description():
     description = description_lines[0]
     assert "sentiment" in description.lower()
     assert len(description) <= 300
+
+
+def test_readme_has_mvp_scope_section():
+    text = README.read_text(encoding="utf-8")
+    assert "## MVP Scope" in text, "README must include an MVP Scope section"
+    scope = text.split("## MVP Scope", 1)[1].split("\n## ", 1)[0].lower()
+    for keyword in ("/market-sentiment", "google news", "vader", "sqlite", "cooldown"):
+        assert keyword in scope, f"MVP Scope section must mention {keyword!r}"
