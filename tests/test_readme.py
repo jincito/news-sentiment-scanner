@@ -59,6 +59,23 @@ def test_requirements_file_exists_for_documented_install_command():
     )
 
 
+def test_readme_documents_optional_finbert_install_command():
+    text = README.read_text(encoding="utf-8")
+    assert "## Local Setup" in text, "README must include a Local Setup section"
+    setup = text.split("## Local Setup", 1)[1].split("\n## ", 1)[0]
+    assert "pip install -r requirements-finbert.txt" in setup, (
+        "Local Setup must document the optional FinBERT install command"
+    )
+
+
+def test_finbert_requirements_file_exists_for_documented_install_command():
+    requirements = README.parent / "requirements-finbert.txt"
+    assert requirements.is_file(), (
+        "README documents `pip install -r requirements-finbert.txt`; "
+        "requirements-finbert.txt must exist at the repo root"
+    )
+
+
 def test_readme_has_non_goals_section():
     text = README.read_text(encoding="utf-8")
     assert "## Non-Goals" in text, "README must include a Non-Goals section"
