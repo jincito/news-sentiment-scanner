@@ -36,6 +36,14 @@ def test_make_key_normalizes_symbol_internal_whitespace() -> None:
     )
 
 
+def test_make_key_treats_none_empty_and_whitespace_symbol_equivalently() -> None:
+    base = make_key(None, "fed rates", False)
+
+    assert make_key("", "fed rates", False) == base
+    assert make_key("   ", "fed rates", False) == base
+    assert make_key("\t\n", "fed rates", False) == base
+
+
 def test_make_key_keeps_detail_flags_separate() -> None:
     assert make_key("NQ", "Fed rates", False) != make_key("NQ", "Fed rates", True)
 
