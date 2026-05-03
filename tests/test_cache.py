@@ -204,6 +204,15 @@ def test_cache_missing_key(tmp_path: Path) -> None:
     assert cache.get("missing") is None
 
 
+def test_cache_missing_key_with_other_entries_present(tmp_path: Path) -> None:
+    cache = SqliteCache(tmp_path / "cache.sqlite")
+    cache.set("present", {"value": "ok"}, ttl_seconds=300)
+
+    assert cache.get("absent") is None
+    assert cache.get("") is None
+    assert cache.get("present") == {"value": "ok"}
+
+
 def test_cache_expiry(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     now = 1000.0
     monkeypatch.setattr(cache_module.time, "time", lambda: now)
