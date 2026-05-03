@@ -2,8 +2,16 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 
+from news_sentiment_scanner.signals.aggregator import (
+    MarketSentimentReport,
+    ScoredArticle,
+    report_from_dict,
+    report_to_dict,
+)
+from news_sentiment_scanner.signals.market_signal import MarketSignal
 from news_sentiment_scanner.storage import cache as cache_module
 from news_sentiment_scanner.storage.cache import SqliteCache, make_key
 
@@ -143,6 +151,43 @@ def test_cache_set_serializes_value_as_json(tmp_path: Path) -> None:
     stored = row[0]
     assert isinstance(stored, str)
     assert json.loads(stored) == value
+
+
+def test_cache_round_trip_preserves_market_sentiment_report(tmp_path: Path) -> None:
+    published = datetime(2026, 5, 2, 12, 0, tzinfo=UTC)
+    generated = datetime(2026, 5, 2, 13, 0, tzinfo=UTC)
+    report = MarketSentimentReport(
+        symbol="NQ",
+        query="fed rates",
+        overall_score=0.42,
+        overall_label="bullish",
+        confidence=0.75,
+        source_count=1,
+        signal=MarketSignal.BULLISH_SENTIMENT,
+        dispersion=0.1,
+        model_name="vader",
+        explanation="Test report.",
+        articles=(
+            ScoredArticle(
+                title="Fed holds rates",
+                link="https://example.com/a",
+                source="Example",
+                published_at=published,
+                summary="Markets steady.",
+                score=0.5,
+                label="bullish",
+                confidence=0.8,
+            ),
+        ),
+        generated_at=generated,
+    )
+    cache = SqliteCache(tmp_path / "cache.sqlite")
+    key = make_key("NQ", "fed rates", detail=False)
+
+    cache.set(key, report_to_dict(report), ttl_seconds=300)
+    restored = report_from_dict(cache.get(key))
+
+    assert restored == report
 
 
 def test_cache_missing_key(tmp_path: Path) -> None:
