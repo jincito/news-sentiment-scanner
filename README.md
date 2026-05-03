@@ -40,14 +40,19 @@ Create local configuration:
 cp .env.example .env
 ```
 
-Set these values in `.env`:
+See the [Environment Variables](#environment-variables) section below for the meaning, default, and effect of each setting.
 
-- `DISCORD_BOT_TOKEN`: required Discord bot token.
-- `DISCORD_GUILD_ID`: optional test server ID for immediate slash command sync.
-- `SENTIMENT_CACHE_TTL_SECONDS`: cache TTL for repeated command results, default `300`.
-- `SENTIMENT_MODEL`: `vader` or `finbert`; FinBERT falls back to VADER if unavailable.
-- `ENABLE_ARTICLE_SCRAPING`: default `false`; RSS title and summary are used unless enabled.
-- `LOG_LEVEL`: default `INFO`.
+## Environment Variables
+
+Each variable in `.env.example` controls a specific part of the bot. Copy the file to `.env` and fill in the required values before running.
+
+- `DISCORD_BOT_TOKEN` (required): Bot token issued by the Discord Developer Portal. The bot fails to start if this is missing or empty. Never commit this value.
+- `DISCORD_GUILD_ID` (optional): Numeric Discord server (guild) ID used to register slash commands instantly to a single test server. Leave blank to register globally, which can take up to an hour to propagate.
+- `SENTIMENT_CACHE_TTL_SECONDS` (default `300`): How long, in seconds, a `/market-sentiment` result is cached in SQLite by normalized symbol, query, and detail flag. Repeat requests within the TTL skip RSS fetching and re-scoring.
+- `CACHE_DB_PATH` (default `data/cache.sqlite`): Filesystem path to the SQLite file holding the cache and append-only event store. The parent directory is created on startup if it does not exist.
+- `SENTIMENT_MODEL` (default `vader`): Sentiment model selector. `vader` is the lightweight default; `finbert` uses the optional FinBERT model and requires `requirements-finbert.txt` to be installed. FinBERT falls back to VADER automatically if its dependencies or model weights fail to load.
+- `ENABLE_ARTICLE_SCRAPING` (default `false`): When `true`, the scanner fetches each article body in addition to the RSS title and summary. Off by default to keep responses fast and avoid hitting upstream sites.
+- `LOG_LEVEL` (default `INFO`): Standard Python logging level used by the bot. Accepts `DEBUG`, `INFO`, `WARNING`, or `ERROR`.
 
 ## Discord Setup
 

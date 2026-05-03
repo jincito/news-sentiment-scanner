@@ -90,6 +90,28 @@ def test_env_example_file_exists_for_documented_copy_command():
     )
 
 
+def test_readme_explains_each_env_example_variable():
+    text = README.read_text(encoding="utf-8")
+    assert "## Environment Variables" in text, (
+        "README must include an Environment Variables section"
+    )
+    section = text.split("## Environment Variables", 1)[1].split("\n## ", 1)[0]
+
+    env_example = README.parent / ".env.example"
+    variable_names = []
+    for line in env_example.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        variable_names.append(stripped.split("=", 1)[0])
+
+    assert variable_names, ".env.example must declare at least one variable"
+    for name in variable_names:
+        assert f"`{name}`" in section, (
+            f"Environment Variables section must explain `{name}`"
+        )
+
+
 def test_readme_has_non_goals_section():
     text = README.read_text(encoding="utf-8")
     assert "## Non-Goals" in text, "README must include a Non-Goals section"
