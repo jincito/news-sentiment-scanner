@@ -81,6 +81,34 @@ def test_event_store_append_is_append_only(tmp_path: Path) -> None:
     assert rows == [(1,), (2,), (3,)]
 
 
+def test_event_store_persists_all_report_fields(tmp_path: Path) -> None:
+    db_path = tmp_path / "events.sqlite"
+    store = EventStore(db_path)
+
+    store.append_report(report(source_count=7))
+
+    with sqlite3.connect(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT generated_at, symbol, query, score, label, confidence,
+                   signal, source_count, model
+            FROM sentiment_events
+            """
+        ).fetchone()
+
+    assert row == (
+        "2026-04-30T00:00:00+00:00",
+        "NQ",
+        "Nasdaq 100 futures market news sentiment",
+        0.25,
+        "neutral",
+        0.55,
+        "neutral sentiment",
+        7,
+        "vader",
+    )
+
+
 def test_event_store_adds_source_count_to_existing_table(tmp_path: Path) -> None:
     db_path = tmp_path / "events.sqlite"
     with sqlite3.connect(db_path) as conn:
