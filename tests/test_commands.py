@@ -637,3 +637,42 @@ def test_market_sentiment_service_handles_xauusd_detail_embed(
     assert len(report.articles) == 5
     assert len(detail_fields) == 5
     assert embed.title == "Market Sentiment: XAUUSD"
+
+
+def test_market_sentiment_cog_runs_xauusd_with_detail_true(tmp_path: Path) -> None:
+    report = MarketSentimentReport(
+        symbol="XAUUSD",
+        query="gold XAUUSD market news sentiment",
+        overall_score=0.42,
+        overall_label="bullish",
+        confidence=0.7,
+        source_count=5,
+        signal=MarketSignal.BULLISH_SENTIMENT,
+        dispersion=0.12,
+        model_name="vader",
+        explanation="context only",
+        articles=(),
+        generated_at=datetime(2026, 4, 30, tzinfo=UTC),
+    )
+    service = StubMarketSentimentService(report=report)
+    cog = MarketSentimentCog(SimpleNamespace(), settings_for(tmp_path), service)
+    interaction = FakeInteraction()
+
+    async def run_command() -> None:
+        await cog.market_sentiment.callback(
+            cog,
+            interaction,
+            symbol="XAUUSD",
+            query=None,
+            detail=True,
+        )
+
+    asyncio.run(run_command())
+
+    assert interaction.response.deferred is True
+    assert interaction.response.thinking is True
+    assert service.calls == [{"symbol": "XAUUSD", "query": None, "detail": True}]
+    assert len(interaction.followup.messages) == 1
+    message = interaction.followup.messages[0]
+    assert message["embed"].title == "Market Sentiment: XAUUSD"
+    assert message["ephemeral"] is False
