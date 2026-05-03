@@ -29,6 +29,13 @@ def test_readme_has_mvp_scope_section():
         assert keyword in scope, f"MVP Scope section must mention {keyword!r}"
 
 
+def test_readme_has_prerequisites_section():
+    text = README.read_text(encoding="utf-8")
+    assert "## Prerequisites" in text, "README must include a Prerequisites section"
+    prereqs = text.split("## Prerequisites", 1)[1].split("\n## ", 1)[0].lower()
+    assert "python 3.11" in prereqs, "Prerequisites section must require Python 3.11+"
+
+
 def test_readme_has_non_goals_section():
     text = README.read_text(encoding="utf-8")
     assert "## Non-Goals" in text, "README must include a Non-Goals section"
