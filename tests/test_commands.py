@@ -540,6 +540,51 @@ def test_market_sentiment_service_handles_trump_tariffs_china_stocks_query(
     assert fields["Query used"] == "Trump tariffs China stocks"
 
 
+def test_cog_app_command_error_uses_followup_when_response_done(tmp_path: Path) -> None:
+    service = StubMarketSentimentService()
+    cog = MarketSentimentCog(SimpleNamespace(), settings_for(tmp_path), service)
+    interaction = FakeInteraction()
+
+    async def run() -> None:
+        await interaction.response.defer(thinking=True)
+        error = command_module.app_commands.CommandOnCooldown(
+            cooldown=SimpleNamespace(rate=1, per=30.0),
+            retry_after=12.3,
+        )
+        await cog.cog_app_command_error(interaction, error)
+
+    asyncio.run(run())
+
+    assert interaction.response.messages == []
+    assert interaction.followup.messages == [
+        {
+            "content": "Please wait 13s before scanning again.",
+            "embed": None,
+            "ephemeral": True,
+        }
+    ]
+
+
+def test_cog_app_command_error_uses_response_when_not_done(tmp_path: Path) -> None:
+    service = StubMarketSentimentService()
+    cog = MarketSentimentCog(SimpleNamespace(), settings_for(tmp_path), service)
+    interaction = FakeInteraction()
+
+    async def run() -> None:
+        error = command_module.app_commands.CommandOnCooldown(
+            cooldown=SimpleNamespace(rate=1, per=30.0),
+            retry_after=4.0,
+        )
+        await cog.cog_app_command_error(interaction, error)
+
+    asyncio.run(run())
+
+    assert interaction.followup.messages == []
+    assert interaction.response.messages == [
+        {"content": "Please wait 4s before scanning again.", "ephemeral": True}
+    ]
+
+
 def test_market_sentiment_service_handles_xauusd_detail_embed(
     tmp_path: Path,
     monkeypatch,
