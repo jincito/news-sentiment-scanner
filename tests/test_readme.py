@@ -36,6 +36,21 @@ def test_readme_has_prerequisites_section():
     assert "python 3.11" in prereqs, "Prerequisites section must require Python 3.11+"
 
 
+def test_readme_has_virtualenv_setup_commands():
+    text = README.read_text(encoding="utf-8")
+    assert "## Local Setup" in text, "README must include a Local Setup section"
+    setup = text.split("## Local Setup", 1)[1].split("\n## ", 1)[0]
+    assert "python -m venv venv" in setup, (
+        "Local Setup must show how to create a virtual environment"
+    )
+    assert "source venv/bin/activate" in setup, (
+        "Local Setup must show how to activate the virtual environment"
+    )
+    assert "pip install -r requirements.txt" in setup, (
+        "Local Setup must show how to install dependencies"
+    )
+
+
 def test_readme_has_non_goals_section():
     text = README.read_text(encoding="utf-8")
     assert "## Non-Goals" in text, "README must include a Non-Goals section"
