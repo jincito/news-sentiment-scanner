@@ -59,6 +59,39 @@ def test_build_sentiment_embed_contains_required_fields() -> None:
     assert "Not financial advice" in embed.footer.text
 
 
+@pytest.mark.parametrize(
+    ("label", "expected_value"),
+    [
+        ("bullish", "Bullish"),
+        ("bearish", "Bearish"),
+        ("neutral", "Neutral"),
+    ],
+)
+def test_build_sentiment_embed_overall_sentiment_field_uses_titled_label(
+    label: str, expected_value: str
+) -> None:
+    report = MarketSentimentReport(
+        symbol="NQ",
+        query="Nasdaq 100 futures market news sentiment",
+        overall_score=0.0,
+        overall_label=label,
+        confidence=0.5,
+        source_count=1,
+        signal=MarketSignal.NEUTRAL_SENTIMENT,
+        dispersion=0.0,
+        model_name="vader",
+        explanation="context",
+        articles=[],
+        generated_at=datetime.now(tz=UTC),
+    )
+
+    embed = build_sentiment_embed(report, detail=False)
+    overall_field = next(field for field in embed.fields if field.name == "Overall sentiment")
+
+    assert overall_field.value == expected_value
+    assert overall_field.inline is True
+
+
 def test_build_sentiment_embed_detail_includes_top_articles_capped_at_five() -> None:
     articles = [_make_article(i, 0.5, "bullish") for i in range(1, 8)]
     report = MarketSentimentReport(
