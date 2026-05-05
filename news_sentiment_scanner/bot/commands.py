@@ -6,14 +6,14 @@ import logging
 import math
 from dataclasses import replace
 
-from news_sentiment_scanner.bot.embeds import build_sentiment_embed
+from news_sentiment_scanner.bot.embeds import build_neutral_research_embed, build_sentiment_embed
 from news_sentiment_scanner.config.settings import Settings
 from news_sentiment_scanner.ingestion.article_scraper import scrape_article_text
 from news_sentiment_scanner.ingestion.google_news import NewsArticle, fetch_google_news
-from news_sentiment_scanner.models.sentiment_engine import SentimentEngine
+from news_sentiment_scanner.research.neutral_research import NeutralResearchService
 from news_sentiment_scanner.signals.aggregator import (
     MarketSentimentReport,
-    aggregate_sentiment,
+    aggregate_model_comparison_sentiment,
     report_from_dict,
     report_to_dict,
 )
@@ -21,6 +21,7 @@ from news_sentiment_scanner.signals.query_router import (
     normalize_symbol,
     route_query,
     sanitize_query,
+    zero_result_fallback_queries,
 )
 from news_sentiment_scanner.storage.cache import SqliteCache, make_key
 from news_sentiment_scanner.storage.event_store import EventStore
@@ -42,6 +43,7 @@ MISSING_MARKET_SENTIMENT_INPUT_MESSAGE = (
     "Please provide a symbol or query for the sentiment scan. "
     "Try `/market-sentiment symbol:NQ` or `/market-sentiment query:earnings outlook`."
 )
+MISSING_MARKET_SENTIMENT_INPUT_TITLE = "Market Sentiment: Input Required"
 SENTIMENT_SCAN_FAILED_MESSAGE = (
     "I could not complete the sentiment scan. The news service may be temporarily "
     "unavailable — please try again in a moment. If this keeps happening, simplify "
@@ -61,6 +63,51 @@ def format_cooldown_message(retry_after: float) -> str:
     return f"Please wait {retry_seconds}s before scanning again."
 
 
+def format_initial_comparison_message(report: MarketSentimentReport, *, from_cache: bool) -> str:
+    """Return the first Discord message for a completed VADER/FinBERT comparison."""
+    cache_prefix = "Returned from local cache. " if from_cache else ""
+    if report.source_count <= 0:
+        return (
+            f"{cache_prefix}No recent articles were found for this query, so "
+            "VADER/FinBERT scores are unavailable. Confidence is 0%."
+        )
+    model_bits = [
+        f"{summary.requested_model.upper()} {summary.score:+.2f} ({summary.confidence:.0%})"
+        for summary in report.model_summaries
+    ]
+    comparison = "; ".join(model_bits) if model_bits else f"{report.score:+.2f} ({report.confidence:.0%})"
+    if report.verdict == "Neutral":
+        return (
+            f"{cache_prefix}Initial VADER/FinBERT comparison is Neutral for now "
+            f"with {report.confidence:.0%} combined confidence. {comparison}."
+        )
+    return (
+        f"{cache_prefix}Initial VADER/FinBERT comparison is {report.verdict} "
+        f"with {report.confidence:.0%} combined confidence. {comparison}."
+    )
+
+
+def build_missing_market_sentiment_input_embed() -> object:
+    """Return a helpful embed for `/market-sentiment` calls without a target."""
+    embed = discord.Embed(title=MISSING_MARKET_SENTIMENT_INPUT_TITLE, color=0xFEE75C)
+    embed.add_field(
+        name="What to enter",
+        value=MISSING_MARKET_SENTIMENT_INPUT_MESSAGE,
+        inline=False,
+    )
+    embed.add_field(
+        name="Examples",
+        value=(
+            "`/market-sentiment symbol:NQ`\n"
+            "`/market-sentiment query:earnings outlook`\n"
+            "`/market-sentiment symbol:XAUUSD detail:true`"
+        ),
+        inline=False,
+    )
+    embed.set_footer(text="Sentiment scans provide market context only. Not financial advice.")
+    return embed
+
+
 class MarketSentimentService:
     """Coordinates cache, ingestion, scoring, and event storage."""
 
@@ -68,7 +115,10 @@ class MarketSentimentService:
         self.settings = settings
         self.cache = SqliteCache(settings.cache_db_path)
         self.events = EventStore(settings.cache_db_path)
-        self.engine = SentimentEngine(settings.sentiment_model)
+        self.research = NeutralResearchService(
+            agent_url=settings.neutral_research_agent_url,
+            timeout_seconds=settings.neutral_research_timeout_seconds,
+        )
 
     def scan(
         self,
@@ -84,25 +134,33 @@ class MarketSentimentService:
         cached = self.cache.get(key)
         if cached is not None:
             report = report_from_dict(cached)
-            if report is not None:
+            if report is not None and report.model_summaries:
                 return report, True
 
-        articles = fetch_google_news(final_query, limit=self.settings.article_limit)[
-            : self.settings.article_limit
-        ]
+        query_used, articles = self._fetch_articles_with_zero_result_fallbacks(
+            final_query=final_query,
+            symbol=normalized_symbol,
+            query=sanitized_query,
+        )
         if self.settings.enable_article_scraping:
             articles = self._with_scraped_summaries(articles)
 
-        report = aggregate_sentiment(
+        report = aggregate_model_comparison_sentiment(
             articles,
-            query=final_query,
+            query=query_used,
             symbol=normalized_symbol,
-            engine=self.engine,
             top_limit=self.settings.top_articles_in_embed,
         )
         self.cache.set(key, report_to_dict(report), self.settings.sentiment_cache_ttl_seconds)
         self.events.append_report(report)
         return report, False
+
+    def should_research(self, report: MarketSentimentReport) -> bool:
+        return (
+            self.settings.neutral_research_enabled
+            and report.verdict == "Neutral"
+            and report.source_count > 0
+        )
 
     def _with_scraped_summaries(self, articles: list[NewsArticle]) -> list[NewsArticle]:
         enriched: list[NewsArticle] = []
@@ -113,6 +171,35 @@ class MarketSentimentService:
             else:
                 enriched.append(article)
         return enriched
+
+    def _fetch_articles_with_zero_result_fallbacks(
+        self,
+        *,
+        final_query: str,
+        symbol: str | None,
+        query: str | None,
+    ) -> tuple[str, list[NewsArticle]]:
+        articles = fetch_google_news(final_query, limit=self.settings.article_limit)[
+            : self.settings.article_limit
+        ]
+        if articles:
+            return final_query, articles
+
+        fallback_queries = zero_result_fallback_queries(
+            symbol,
+            query,
+            final_query,
+            max_query_length=self.settings.max_query_length,
+        )
+        for fallback_query in fallback_queries:
+            fallback_articles = fetch_google_news(
+                fallback_query,
+                limit=self.settings.article_limit,
+            )[: self.settings.article_limit]
+            if fallback_articles:
+                return fallback_query, fallback_articles
+
+        return final_query, articles
 
 
 if commands is not None and app_commands is not None:
@@ -157,7 +244,7 @@ if commands is not None and app_commands is not None:
             except ValueError as exc:
                 if "symbol or query" in str(exc):
                     await interaction.followup.send(
-                        MISSING_MARKET_SENTIMENT_INPUT_MESSAGE,
+                        embed=build_missing_market_sentiment_input_embed(),
                         ephemeral=True,
                     )
                     return
@@ -176,8 +263,20 @@ if commands is not None and app_commands is not None:
                 return
 
             embed = build_sentiment_embed(report, detail=detail)
-            suffix = "Returned from local cache." if from_cache else None
+            suffix = format_initial_comparison_message(report, from_cache=from_cache)
             await interaction.followup.send(content=suffix, embed=embed)
+
+            should_research = getattr(self.service, "should_research", lambda _report: False)
+            if should_research(report):
+                await interaction.followup.send(
+                    "Neutral for now. Conducting additional research with related searches.",
+                    ephemeral=False,
+                )
+                research_result = self.service.research.research(report)
+                await interaction.followup.send(
+                    embed=build_neutral_research_embed(research_result),
+                    ephemeral=False,
+                )
 
         async def cog_app_command_error(
             self,

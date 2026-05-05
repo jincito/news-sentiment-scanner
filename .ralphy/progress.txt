@@ -1,0 +1,50 @@
+- [✓] 2026-05-03 20:11 - Implement `discord_bot.run() -> None`
+- [✓] 2026-05-03 20:15 - Load settings through `get_settings()`
+- [✓] 2026-05-03 20:18 - Configure logging at startup
+- [✓] 2026-05-03 20:21 - Validate `DISCORD_BOT_TOKEN` before connecting
+- [✓] 2026-05-03 20:23 - Create `discord.Intents.default()`
+- [✓] 2026-05-03 20:26 - Create `commands.Bot`
+- [✓] 2026-05-03 20:28 - Add/register `MarketSentimentCog`
+- [✓] 2026-05-03 20:31 - Implement `on_ready` logging
+- [✓] 2026-05-03 20:34 - Sync commands to `DISCORD_GUILD_ID` if provided
+- [✓] 2026-05-03 20:36 - Sync commands globally if guild ID is not provided
+- [✓] 2026-05-03 20:40 - Handle invalid token/startup errors with clear logs
+- [✓] 2026-05-03 20:42 - Implement `main.py` dispatcher
+- [✓] 2026-05-03 20:44 - Support command `discord`
+- [✓] 2026-05-03 20:45 - Print or log helpful usage for unknown commands
+- [✓] 2026-05-03 20:49 - Ensure imports do not require Discord token during unit tests
+- [✗] 2026-05-03 20:49 - Run `python -m compileall news_sentiment_scanner`
+- [✗] 2026-05-03 20:49 - Fix any compile/import errors
+- [✗] 2026-05-03 20:49 - Run `pytest -v`
+- [✗] 2026-05-03 20:49 - Fix all failing tests
+- [✗] 2026-05-03 20:49 - Start the bot with `python -m news_sentiment_scanner.main discord`
+- [✗] 2026-05-03 20:49 - Verify bot logs successful startup
+- [✗] 2026-05-03 20:49 - Verify slash command sync in the test guild
+- [✗] 2026-05-03 20:49 - Run `/market-sentiment symbol:NQ`
+- [✗] 2026-05-03 20:49 - Run `/market-sentiment symbol:XAUUSD detail:true`
+- [✗] 2026-05-03 20:49 - Run `/market-sentiment query:"Trump tariffs China stocks"`
+- [✗] 2026-05-03 20:49 - Run `/market-sentiment symbol:GER40 query:"ECB inflation"`
+- [✗] 2026-05-03 20:49 - Repeat `/market-sentiment symbol:NQ` and verify cache response is fast
+- [✗] 2026-05-03 20:49 - Run `/market-sentiment` with no inputs and verify helpful error embed
+- [✗] 2026-05-03 20:50 - Trigger cooldown by running command repeatedly and verify cooldown message
+- [✗] 2026-05-03 20:50 - Test invalid/missing token startup behavior if practical
+- [✗] 2026-05-03 20:50 - Review logs for unexpected warnings/errors
+- [✗] 2026-05-03 20:50 - Confirm no live trading or broker execution was added
+- [✓] 2026-05-03 22:41 - Run `python -m compileall news_sentiment_scanner`
+- [✓] 2026-05-03 22:42 - Fix any compile/import errors
+- [✓] 2026-05-03 22:42 - Run `pytest -v`
+- [✓] 2026-05-03 22:42 - Fix all failing tests
+- [✓] 2026-05-03 22:45 - Start the bot with `python -m news_sentiment_scanner.main discord`
+- [✓] 2026-05-03 22:46 - Verify bot logs successful startup
+- [✓] 2026-05-03 22:48 - Verify slash command sync in the test guild
+- [✓] 2026-05-03 22:49 - Run `/market-sentiment symbol:NQ`
+- [✓] 2026-05-03 22:51 - Run `/market-sentiment symbol:XAUUSD detail:true`
+- [✓] 2026-05-03 22:53 - Run `/market-sentiment query:"Trump tariffs China stocks"`
+- [✓] 2026-05-03 22:55 - Run `/market-sentiment symbol:GER40 query:"ECB inflation"`
+- [✓] 2026-05-03 22:56 - Repeat `/market-sentiment symbol:NQ` and verify cache response is fast
+- [✓] 2026-05-04 03:30 - Run `/market-sentiment` with no inputs and verify helpful error embed
+- [✓] 2026-05-04 03:33 - Trigger cooldown by running command repeatedly and verify cooldown message
+- [✓] 2026-05-04 03:35 - Test invalid/missing token startup behavior if practical
+- [✓] 2026-05-04 03:40 - Review logs for unexpected warnings/errors
+- [✓] 2026-05-04 03:42 - Confirm no live trading or broker execution was added
+- [✓] 2026-05-04 03:47 - Confirm README instructions match the implemented commands

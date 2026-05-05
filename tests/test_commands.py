@@ -12,15 +12,18 @@ from news_sentiment_scanner.bot.commands import (
     MARKET_SENTIMENT_COOLDOWN_RATE,
     MARKET_SENTIMENT_COOLDOWN_SECONDS,
     MISSING_MARKET_SENTIMENT_INPUT_MESSAGE,
+    MISSING_MARKET_SENTIMENT_INPUT_TITLE,
     SENTIMENT_SCAN_FAILED_MESSAGE,
     MarketSentimentCog,
     MarketSentimentService,
+    build_missing_market_sentiment_input_embed,
     format_cooldown_message,
     market_sentiment_cooldown_key,
 )
 from news_sentiment_scanner.bot.embeds import build_sentiment_embed
 from news_sentiment_scanner.config.settings import Settings
 from news_sentiment_scanner.ingestion.google_news import NewsArticle
+from news_sentiment_scanner.research.neutral_research import NeutralResearchResult
 from news_sentiment_scanner.signals.aggregator import MarketSentimentReport
 from news_sentiment_scanner.signals.market_signal import MarketSignal
 
@@ -83,8 +86,14 @@ class FakeFollowup:
 
 
 class FakeInteraction:
-    def __init__(self) -> None:
-        self.user = SimpleNamespace(id=1001)
+    def __init__(
+        self,
+        *,
+        user_id: int = 1001,
+        created_at: datetime | None = None,
+    ) -> None:
+        self.user = SimpleNamespace(id=user_id)
+        self.created_at = created_at if created_at is not None else datetime.now(UTC)
         self.response = FakeInteractionResponse()
         self.followup = FakeFollowup()
 
@@ -113,6 +122,45 @@ class StubMarketSentimentService:
         if self.error is not None:
             raise self.error
         return self.report, self.from_cache
+
+
+class StubResearch:
+    def __init__(self) -> None:
+        self.calls: list[MarketSentimentReport] = []
+
+    def research(self, report: MarketSentimentReport) -> NeutralResearchResult:
+        self.calls.append(report)
+        return NeutralResearchResult(
+            query=report.query,
+            summary="Additional research is still neutral.",
+            related_queries=("NQ earnings market reaction",),
+            articles=(),
+            agent_used=False,
+        )
+
+
+class NeutralResearchStubService(StubMarketSentimentService):
+    def __init__(self) -> None:
+        super().__init__(
+            report=MarketSentimentReport(
+                symbol="NQ",
+                query="NASDAQ Top companies recent earnings reports May 4th 2026",
+                overall_score=0.0,
+                overall_label="neutral",
+                confidence=0.2,
+                source_count=10,
+                signal=MarketSignal.LOW_CONFIDENCE,
+                dispersion=0.05,
+                model_name="vader + finbert",
+                explanation="neutral context",
+                articles=(),
+                generated_at=datetime(2026, 5, 4, tzinfo=UTC),
+            )
+        )
+        self.research = StubResearch()
+
+    def should_research(self, report: MarketSentimentReport) -> bool:
+        return report.verdict == "Neutral"
 
 
 def test_market_sentiment_cooldown_is_per_user() -> None:
@@ -152,6 +200,45 @@ def test_market_sentiment_cooldown_check_blocks_repeated_user(tmp_path: Path) ->
         assert await check(after_window) is True
 
     asyncio.run(run_checks())
+
+
+def test_repeated_market_sentiment_command_sends_cooldown_message(tmp_path: Path) -> None:
+    service = StubMarketSentimentService()
+    cog = MarketSentimentCog(SimpleNamespace(), settings_for(tmp_path), service)
+    check = cog.market_sentiment.checks[0]
+    get_bucket = check.__closure__[0].cell_contents
+    get_bucket.__kwdefaults__["mapping"].clear()
+    started_at = datetime(2026, 4, 30, tzinfo=UTC)
+    first = FakeInteraction(created_at=started_at)
+    repeated = FakeInteraction(created_at=started_at)
+
+    async def dispatch(interaction: FakeInteraction) -> None:
+        try:
+            for command_check in cog.market_sentiment.checks:
+                await command_check(interaction)
+        except command_module.app_commands.AppCommandError as exc:
+            await cog.cog_app_command_error(interaction, exc)
+            return
+
+        await cog.market_sentiment.callback(
+            cog,
+            interaction,
+            symbol="NQ",
+            query=None,
+            detail=False,
+        )
+
+    asyncio.run(dispatch(first))
+    asyncio.run(dispatch(repeated))
+
+    assert service.calls == [{"symbol": "NQ", "query": None, "detail": False}]
+    assert first.response.deferred is True
+    assert len(first.followup.messages) == 1
+    assert repeated.response.deferred is False
+    assert repeated.followup.messages == []
+    assert repeated.response.messages == [
+        {"content": "Please wait 30s before scanning again.", "ephemeral": True}
+    ]
 
 
 def test_market_sentiment_cooldown_message_shows_retry_seconds() -> None:
@@ -226,9 +313,34 @@ def test_market_sentiment_cog_defers_and_sends_embed(tmp_path: Path) -> None:
     assert service.calls == [{"symbol": "nq", "query": None, "detail": True}]
     assert len(interaction.followup.messages) == 1
     message = interaction.followup.messages[0]
-    assert message["content"] is None
+    assert "Initial VADER/FinBERT comparison" in message["content"]
     assert message["ephemeral"] is False
     assert message["embed"].title == "Market Sentiment: NQ"
+
+
+def test_initial_comparison_message_handles_no_sources() -> None:
+    report = MarketSentimentReport(
+        symbol="UNKNOWN123",
+        query="UNKNOWN123 market news sentiment",
+        overall_score=0.0,
+        overall_label="neutral",
+        confidence=0.0,
+        source_count=0,
+        signal=MarketSignal.LOW_CONFIDENCE,
+        dispersion=0.0,
+        model_name="vader + finbert",
+        explanation="No recent articles were found for this query; context label: low confidence.",
+        articles=(),
+        generated_at=datetime(2026, 5, 4, tzinfo=UTC),
+    )
+
+    message = command_module.format_initial_comparison_message(report, from_cache=False)
+
+    assert message == (
+        "No recent articles were found for this query, so VADER/FinBERT scores "
+        "are unavailable. Confidence is 0%."
+    )
+    assert "Neutral for now" not in message
 
 
 def test_market_sentiment_cog_sends_embed_via_followup_not_response(tmp_path: Path) -> None:
@@ -273,7 +385,33 @@ def test_market_sentiment_cog_marks_cached_responses(tmp_path: Path) -> None:
     asyncio.run(run_command())
 
     assert service.calls == [{"symbol": None, "query": "earnings outlook", "detail": False}]
-    assert interaction.followup.messages[0]["content"] == "Returned from local cache."
+    assert interaction.followup.messages[0]["content"].startswith("Returned from local cache.")
+
+
+def test_market_sentiment_cog_sends_neutral_research_followups(tmp_path: Path) -> None:
+    service = NeutralResearchStubService()
+    cog = MarketSentimentCog(SimpleNamespace(), settings_for(tmp_path), service)
+    interaction = FakeInteraction()
+
+    async def run_command() -> None:
+        await cog.market_sentiment.callback(
+            cog,
+            interaction,
+            symbol="NQ",
+            query="NASDAQ Top companies recent earnings reports May 4th 2026",
+            detail=False,
+        )
+
+    asyncio.run(run_command())
+
+    assert len(interaction.followup.messages) == 3
+    assert "Neutral for now" in interaction.followup.messages[0]["content"]
+    assert interaction.followup.messages[0]["embed"].title == "Market Sentiment: NQ"
+    assert interaction.followup.messages[1]["content"] == (
+        "Neutral for now. Conducting additional research with related searches."
+    )
+    assert interaction.followup.messages[2]["embed"].title == "Additional Neutral Research"
+    assert service.research.calls == [service.report]
 
 
 def test_market_sentiment_cog_sends_ephemeral_error_after_defer(tmp_path: Path) -> None:
@@ -310,6 +448,18 @@ def test_missing_input_message_includes_command_examples() -> None:
     assert "/market-sentiment" in MISSING_MARKET_SENTIMENT_INPUT_MESSAGE
     assert "symbol:NQ" in MISSING_MARKET_SENTIMENT_INPUT_MESSAGE
     assert "query:" in MISSING_MARKET_SENTIMENT_INPUT_MESSAGE
+
+
+def test_build_missing_market_sentiment_input_embed_is_helpful() -> None:
+    embed = build_missing_market_sentiment_input_embed()
+    fields = {field.name: field.value for field in embed.fields}
+
+    assert embed.title == MISSING_MARKET_SENTIMENT_INPUT_TITLE
+    assert "symbol" in fields["What to enter"].lower()
+    assert "query" in fields["What to enter"].lower()
+    assert "/market-sentiment symbol:NQ" in fields["Examples"]
+    assert "/market-sentiment query:earnings outlook" in fields["Examples"]
+    assert "Not financial advice" in embed.footer.text
 
 
 def test_market_sentiment_cog_handles_unexpected_value_error_gracefully(
@@ -357,13 +507,40 @@ def test_market_sentiment_cog_rejects_missing_symbol_and_query(tmp_path: Path) -
     asyncio.run(run_command())
 
     assert interaction.response.deferred is True
-    assert interaction.followup.messages == [
-        {
-            "content": MISSING_MARKET_SENTIMENT_INPUT_MESSAGE,
-            "embed": None,
-            "ephemeral": True,
-        }
-    ]
+    assert len(interaction.followup.messages) == 1
+    message = interaction.followup.messages[0]
+    assert message["content"] is None
+    assert message["ephemeral"] is True
+    assert message["embed"].title == MISSING_MARKET_SENTIMENT_INPUT_TITLE
+
+
+def test_market_sentiment_cog_rejects_no_inputs_with_helpful_embed(tmp_path: Path) -> None:
+    settings = settings_for(tmp_path)
+    cog = MarketSentimentCog(SimpleNamespace(), settings)
+    interaction = FakeInteraction()
+
+    async def run_command() -> None:
+        await cog.market_sentiment.callback(
+            cog,
+            interaction,
+            symbol=None,
+            query=None,
+            detail=False,
+        )
+
+    asyncio.run(run_command())
+
+    assert interaction.response.deferred is True
+    assert len(interaction.followup.messages) == 1
+    message = interaction.followup.messages[0]
+    embed = message["embed"]
+    fields = {field.name: field.value for field in embed.fields}
+    assert message["content"] is None
+    assert message["ephemeral"] is True
+    assert embed.title == MISSING_MARKET_SENTIMENT_INPUT_TITLE
+    assert "symbol" in fields["What to enter"].lower()
+    assert "query" in fields["What to enter"].lower()
+    assert "/market-sentiment symbol:NQ" in fields["Examples"]
 
 
 def test_market_sentiment_service_rejects_missing_symbol_and_query(
@@ -423,6 +600,43 @@ def test_market_sentiment_service_treats_cached_report_missing_keys_as_miss(
     assert calls["count"] == 1
 
 
+def test_market_sentiment_service_treats_cached_single_model_report_as_miss(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:  # type: ignore[no-untyped-def]
+    calls = {"count": 0}
+
+    def fake_fetch(_query: str, limit: int) -> list[NewsArticle]:
+        calls["count"] += 1
+        return []
+
+    monkeypatch.setattr(command_module, "fetch_google_news", fake_fetch)
+    service = MarketSentimentService(settings_for(tmp_path))
+    query = "Nasdaq 100 futures market news sentiment"
+    key = command_module.make_key("NQ", query, False)
+    old_report = MarketSentimentReport(
+        symbol="NQ",
+        query=query,
+        overall_score=0.1,
+        overall_label="neutral",
+        confidence=0.1,
+        source_count=1,
+        signal=MarketSignal.LOW_CONFIDENCE,
+        dispersion=0.0,
+        model_name="vader",
+        explanation="legacy cached report",
+        articles=(),
+        generated_at=datetime(2026, 5, 4, tzinfo=UTC),
+    )
+    service.cache.set(key, command_module.report_to_dict(old_report), ttl_seconds=300)
+
+    report, from_cache = service.scan(symbol="NQ", query=None, detail=False)
+
+    assert from_cache is False
+    assert report.model_summaries
+    assert calls["count"] == 1
+
+
 def test_market_sentiment_service_handles_nq_symbol(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     captured: dict[str, object] = {}
 
@@ -456,7 +670,8 @@ def test_market_sentiment_service_handles_nq_symbol(tmp_path: Path, monkeypatch)
     assert report.symbol == "NQ"
     assert report.query == "Nasdaq 100 futures market news sentiment"
     assert report.source_count == 2
-    assert report.model_name == "vader"
+    assert report.model_name == "vader + finbert"
+    assert {summary.requested_model for summary in report.model_summaries} == {"vader", "finbert"}
     assert len(report.articles) == 2
 
 
@@ -538,6 +753,97 @@ def test_market_sentiment_service_handles_trump_tariffs_china_stocks_query(
     assert report.source_count == 2
     assert embed.title == "Market Sentiment: Trump tariffs China stocks"
     assert fields["Query used"] == "Trump tariffs China stocks"
+
+
+def test_market_sentiment_service_uses_explicit_query_when_symbol_is_present(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:  # type: ignore[no-untyped-def]
+    user_query = "NASDAQ Top companies recent earnings reports May 4th 2026"
+    captured: dict[str, object] = {}
+
+    def fake_fetch(query: str, limit: int) -> list[NewsArticle]:
+        captured["query"] = query
+        captured["limit"] = limit
+        return [
+            NewsArticle(
+                title="Nasdaq leaders report mixed earnings",
+                link="https://example.com/nasdaq-earnings",
+                source="Example Markets",
+                published_at=datetime(2026, 5, 4, tzinfo=UTC),
+                summary="Investors reviewed recent earnings from major Nasdaq companies.",
+            )
+        ]
+
+    monkeypatch.setattr(command_module, "fetch_google_news", fake_fetch)
+    service = MarketSentimentService(settings_for(tmp_path))
+
+    report, from_cache = service.scan(symbol="NQ", query=user_query, detail=False)
+
+    assert from_cache is False
+    assert captured == {"query": user_query, "limit": 2}
+    assert report.symbol == "NQ"
+    assert report.query == user_query
+
+
+def test_market_sentiment_service_retries_symbol_fallback_when_query_has_no_articles(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:  # type: ignore[no-untyped-def]
+    user_query = "NASDAQ Top companies recent earnings reports May 4th 2026"
+    captured: list[str] = []
+
+    def fake_fetch(query: str, limit: int) -> list[NewsArticle]:
+        captured.append(query)
+        if query == user_query:
+            return []
+        if query == "Nasdaq 100 futures market news sentiment":
+            return [
+                NewsArticle(
+                    title="Nasdaq futures edge higher as tech shares stabilize",
+                    link="https://example.com/nasdaq-fallback",
+                    source="Example Markets",
+                    published_at=datetime(2026, 5, 4, tzinfo=UTC),
+                    summary="Investors watched megacap technology shares and rate expectations.",
+                )
+            ]
+        pytest.fail(f"unexpected query: {query}")
+
+    monkeypatch.setattr(command_module, "fetch_google_news", fake_fetch)
+    service = MarketSentimentService(settings_for(tmp_path))
+
+    report, from_cache = service.scan(symbol="NQ", query=user_query, detail=False)
+
+    assert from_cache is False
+    assert captured == [
+        user_query,
+        "Nasdaq 100 futures market news sentiment",
+    ]
+    assert report.symbol == "NQ"
+    assert report.query == "Nasdaq 100 futures market news sentiment"
+    assert report.source_count == 1
+
+
+def test_market_sentiment_service_unknown_symbol_uses_single_fallback_query_when_no_articles(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:  # type: ignore[no-untyped-def]
+    captured: list[str] = []
+
+    def fake_fetch(query: str, limit: int) -> list[NewsArticle]:
+        captured.append(query)
+        return []
+
+    monkeypatch.setattr(command_module, "fetch_google_news", fake_fetch)
+    service = MarketSentimentService(settings_for(tmp_path))
+
+    report, from_cache = service.scan(symbol="UNKNOWN123", query=None, detail=False)
+
+    assert from_cache is False
+    assert captured == ["UNKNOWN123 market news sentiment"]
+    assert report.symbol == "UNKNOWN123"
+    assert report.query == "UNKNOWN123 market news sentiment"
+    assert report.source_count == 0
 
 
 def test_cog_app_command_error_uses_followup_when_response_done(tmp_path: Path) -> None:

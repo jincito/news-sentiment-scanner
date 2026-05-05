@@ -83,6 +83,18 @@ def test_readme_documents_env_example_copy_command():
     )
 
 
+def test_readme_explains_copying_discord_bot_token_into_env():
+    text = README.read_text(encoding="utf-8")
+    setup = text.split("## Local Setup", 1)[1].split("\n## ", 1)[0].lower()
+
+    assert "discord bot token" in setup
+    assert "paste" in setup
+    assert "after `discord_bot_token=`" in setup
+    assert "discord_bot_token=your-copied-discord-bot-token" in setup
+    assert "do not wrap the token in quotes" in setup
+    assert "commit `.env`" in setup
+
+
 def test_env_example_file_exists_for_documented_copy_command():
     env_example = README.parent / ".env.example"
     assert env_example.is_file(), (
@@ -112,6 +124,61 @@ def test_readme_explains_each_env_example_variable():
         )
 
 
+def test_readme_explains_vader_finbert_comparison_and_fallback():
+    text = README.read_text(encoding="utf-8")
+    assert "## Sentiment Models" in text, (
+        "README must include a Sentiment Models section"
+    )
+    section = text.split("## Sentiment Models", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+
+    for keyword in (
+        "compares vader and finbert",
+        "every scan",
+        "vader is installed with `requirements.txt`",
+        "finbert is optional",
+        "install `requirements-finbert.txt`",
+        "model weights are available locally",
+        "falls back to vader automatically",
+        "labels that fallback",
+    ):
+        assert keyword in lower, (
+            "Sentiment Models section must explain VADER/FinBERT comparison "
+            f"and FinBERT fallback; missing {keyword!r}"
+        )
+
+
+def test_readme_explains_article_scraping_is_off_by_default():
+    text = README.read_text(encoding="utf-8")
+    assert "## Article Scraping" in text, (
+        "README must include an Article Scraping section"
+    )
+    section = text.split("## Article Scraping", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+
+    for keyword in (
+        "off by default",
+        "`enable_article_scraping=false`",
+        "google news rss title and summary",
+        "avoids extra requests to publisher websites",
+        "`enable_article_scraping=true`",
+        "fetch article pages",
+        "falls back",
+        "rss title and summary",
+    ):
+        assert keyword in lower, (
+            "Article Scraping section must explain the disabled default, "
+            f"RSS-only behavior, opt-in scraping, and fallback; missing {keyword!r}"
+        )
+
+
+def test_readme_mentions_guild_specific_command_sync_via_discord_guild_id():
+    text = README.read_text(encoding="utf-8").lower()
+
+    assert "`discord_guild_id`" in text
+    assert "guild-specific command sync" in text
+
+
 def test_readme_has_discord_developer_portal_setup_section():
     text = README.read_text(encoding="utf-8")
     assert "## Discord Developer Portal Setup" in text, (
@@ -131,6 +198,129 @@ def test_readme_has_discord_developer_portal_setup_section():
     ):
         assert keyword in lower, (
             f"Discord Developer Portal Setup section must mention {keyword!r}"
+        )
+
+
+def test_readme_explains_discord_application_and_bot_setup():
+    text = README.read_text(encoding="utf-8")
+    section = text.split("## Discord Developer Portal Setup", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+
+    for keyword in (
+        "application is the container",
+        "bot account",
+        "installation",
+        "discord provided link",
+        "guild install",
+        "bot",
+        "applications.commands",
+        "send messages",
+        "embed links",
+        "privileged gateway intents",
+        "disabled",
+        "developer mode",
+        "copy server id",
+    ):
+        assert keyword in lower, (
+            "Discord setup must explain creating the application, bot, "
+            f"and invite settings; missing {keyword!r}"
+        )
+
+
+def test_readme_explains_required_invite_scopes():
+    text = README.read_text(encoding="utf-8")
+    section = text.split("## Discord Developer Portal Setup", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+
+    assert "`bot` scope" in lower
+    assert "installs the bot user" in lower
+    assert "send the embed response" in lower
+    assert "`applications.commands` scope" in lower
+    assert "installs the slash commands" in lower
+    assert "/market-sentiment" in lower
+    assert "may not appear" in lower
+
+
+def test_readme_warns_discord_token_is_secret():
+    text = README.read_text(encoding="utf-8")
+    section = text.split("## Discord Developer Portal Setup", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+
+    assert "reset token" in lower
+    assert "discord_bot_token" in lower
+    assert "like a password" in lower
+    assert "never commit" in lower
+
+
+def test_readme_has_example_slash_commands():
+    text = README.read_text(encoding="utf-8")
+    run_section = text.split("## Run", 1)[1].split("\n## ", 1)[0]
+
+    assert "Example slash commands:" in run_section
+    for command in (
+        "/market-sentiment symbol:NQ",
+        "/market-sentiment symbol:XAUUSD detail:true",
+        '/market-sentiment query:"Trump tariffs China stocks"',
+        '/market-sentiment symbol:GER40 query:"ECB inflation"',
+    ):
+        assert command in run_section
+
+
+def test_readme_explains_cache_ttl_and_repeated_command_behavior():
+    text = README.read_text(encoding="utf-8")
+    assert "## Cache and Repeated Requests" in text, (
+        "README must explain cache TTL and repeated command behavior"
+    )
+    section = text.split("## Cache and Repeated Requests", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+
+    for keyword in (
+        "sentiment_cache_ttl_seconds",
+        "300 seconds",
+        "local sqlite cache",
+        "normalized symbol",
+        "final routed query",
+        "`detail` flag",
+        "returned from local cache.",
+        "ttl expires",
+        "fetching rss data",
+        "re-scores",
+        "30-second per-user slash command cooldown",
+        "no scan or cache lookup runs",
+    ):
+        assert keyword in lower, (
+            "Cache section must explain TTL, cache hits, expiry refresh, "
+            f"and cooldown behavior; missing {keyword!r}"
+        )
+
+
+def test_readme_troubleshooting_covers_common_discord_mvp_failures():
+    text = README.read_text(encoding="utf-8")
+    assert "## Troubleshooting" in text, "README must include a Troubleshooting section"
+    section = text.split("## Troubleshooting", 1)[1].split("\n## ", 1)[0]
+    lower = section.lower()
+
+    for keyword in (
+        "missing token",
+        "cp .env.example .env",
+        "`discord_bot_token`",
+        "blank token",
+        "slash commands not appearing",
+        "`applications.commands` scope",
+        "restart the bot",
+        "`discord_guild_id`",
+        "guild-specific command sync",
+        "global command sync can take up to an hour",
+        "dependency issues",
+        "python 3.11+",
+        "source venv/bin/activate",
+        "pip install -r requirements.txt",
+        "requirements-finbert.txt",
+        "`sentiment_model=vader`",
+    ):
+        assert keyword in lower, (
+            "Troubleshooting section must cover missing token, slash command "
+            f"visibility, and dependency issues; missing {keyword!r}"
         )
 
 

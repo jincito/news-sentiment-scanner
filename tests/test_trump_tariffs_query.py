@@ -86,7 +86,10 @@ def test_market_sentiment_runs_trump_tariffs_query(
         "news_sentiment_scanner.bot.commands.fetch_google_news", fake_fetch
     )
 
-    settings = Settings(cache_db_path=tmp_path / "cache.sqlite")
+    settings = Settings(
+        cache_db_path=tmp_path / "cache.sqlite",
+        neutral_research_enabled=False,
+    )
     service = MarketSentimentService(settings)
     cog = MarketSentimentCog(SimpleNamespace(), settings, service)
     interaction = FakeInteraction()
@@ -125,4 +128,4 @@ def test_market_sentiment_runs_trump_tariffs_query(
     asyncio.run(run_again())
 
     assert "query" not in captured, "cache hit should bypass fetch_google_news"
-    assert interaction2.followup.calls[0]["content"] == "Returned from local cache."
+    assert interaction2.followup.calls[0]["content"].startswith("Returned from local cache.")

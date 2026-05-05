@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "news-sentiment-scanner"
 version = "0.1.0"
 description = "Discord bot that scans Google News and reports market sentiment."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 readme = "README.md"
 
 [tool.setuptools.packages.find]
@@ -16,10 +16,14 @@ exclude = ["tests*", "legacy*", "venv*", "data*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+filterwarnings = [
+    "ignore:'audioop' is deprecated and slated for removal in Python 3\\.13:DeprecationWarning:discord\\.player",
+]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
+extend-exclude = ["legacy", "test.ipynb"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

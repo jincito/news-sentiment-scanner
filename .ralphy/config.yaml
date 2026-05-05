@@ -1,0 +1,60 @@
+project:
+  name: news-sentiment-scanner
+  language: Python
+  framework: ""
+  description: ""
+commands:
+  test: pytest
+  lint: ruff check .
+  build: ""
+rules:
+  - This project is a Python 3.11+ financial news sentiment scanner and Discord
+    bot MVP.
+  - Prioritize a working local Discord MVP before adding TradingView, broker
+    execution, cloud deployment, or historical backtesting.
+  - Do not implement live trading, broker order placement, TopstepX execution,
+    or buy/sell recommendations in this MVP.
+  - Treat sentiment only as market context, a risk filter, or an early warning
+    signal.
+  - Use VADER as the default lightweight sentiment model for the MVP.
+  - Keep FinBERT optional in requirements-finbert.txt and fall back to VADER if
+    FinBERT dependencies or model loading fail.
+  - Keep article body scraping implemented but disabled by default with
+    ENABLE_ARTICLE_SCRAPING=false.
+  - Default sentiment analysis should use Google News RSS title and summary only.
+  - Do not hit live network services in unit tests; mock feedparser.parse and
+    any external I/O.
+  - Use SQLite for local MVP caching and event storage; do not add Redis or
+    cloud databases yet.
+  - Cache /market-sentiment results by normalized symbol, query, and detail flag
+    with a default TTL of 300 seconds.
+  - Use discord.py 2.x slash commands and defer Discord interactions immediately
+    before running sentiment scans.
+  - Use a bot/ package for Discord command code; do not name a local package
+    discord because it can shadow discord.py.
+  - Use type hints, dataclasses or Pydantic models, small functions, logging,
+    and clear error handling.
+  - Never hardcode secrets, API keys, Discord tokens, or webhook secrets; load
+    them from .env and environment variables.
+  - Keep user-provided query strings capped at 200 characters and sanitize
+    mentions/control characters.
+  - Add a per-user slash command cooldown of 1 use per 30 seconds for the MVP.
+  - Preserve sentiment_analysis.py by moving it to legacy/sentiment_analysis.py
+    during the first migration step; do not delete it until the MVP is proven
+    end-to-end.
+  - All changes should be made on a feature branch named discord-mvp using
+    small, logical commits.
+  - Before considering the MVP complete, run python -m compileall
+    news_sentiment_scanner and pytest -v.
+  - README.md must include local setup, .env configuration, Discord bot invite
+    steps, run commands, and example slash commands.
+  - The final MVP command is /market-sentiment with optional symbol, query, and
+    detail arguments.
+  - The Discord response must be an embed showing overall sentiment, score,
+    confidence, sources scanned, signal, query used, and last updated.
+  - When detail=true, include only the top 3 to 5 relevant articles to avoid
+    overly long Discord responses.
+  - Never describe sentiment output as financial advice or as a standalone
+    trading signal.
+boundaries:
+  never_touch: null

@@ -3,10 +3,12 @@ from __future__ import annotations
 import pytest
 
 from news_sentiment_scanner.signals.query_router import (
+    MAX_USER_QUERY_LENGTH,
     SYMBOL_QUERIES,
     normalize_symbol,
     route_query,
     sanitize_query,
+    zero_result_fallback_queries,
 )
 
 
@@ -73,8 +75,30 @@ def test_unknown_symbol_fallback() -> None:
     assert "ABC" not in SYMBOL_QUERIES
 
 
-def test_unknown_symbol_fallback_combines_with_query() -> None:
-    assert route_query("TSLA", "earnings") == "TSLA market news sentiment earnings"
+def test_unknown_symbol_zero_result_has_no_duplicate_fallback_query() -> None:
+    assert (
+        zero_result_fallback_queries(
+            "UNKNOWN123",
+            None,
+            "UNKNOWN123 market news sentiment",
+        )
+        == ()
+    )
+
+
+def test_symbol_plus_query_zero_result_falls_back_to_symbol_market_query() -> None:
+    assert zero_result_fallback_queries(
+        "NQ",
+        "NASDAQ Top companies recent earnings reports May 4th 2026",
+        "NASDAQ Top companies recent earnings reports May 4th 2026",
+    ) == (
+        "Nasdaq 100 futures market news sentiment",
+        "NASDAQ Top companies recent earnings reports May 4th 2026 market news",
+    )
+
+
+def test_explicit_query_overrides_unknown_symbol_fallback() -> None:
+    assert route_query("TSLA", "earnings") == "earnings"
 
 
 def test_unknown_symbol_fallback_ignores_blank_and_sanitized_queries() -> None:
@@ -89,16 +113,14 @@ def test_unknown_symbol_fallback_normalizes_whitespace_in_symbol() -> None:
     assert route_query("\tnvda\n", None) == "NVDA market news sentiment"
 
 
-def test_unknown_symbol_fallback_strips_mentions_in_combined_query() -> None:
-    assert route_query("TSLA", "<@1> earnings beat") == (
-        "TSLA market news sentiment earnings beat"
-    )
+def test_explicit_query_with_unknown_symbol_strips_mentions() -> None:
+    assert route_query("TSLA", "<@1> earnings beat") == "earnings beat"
 
 
 def test_unknown_symbol_fallback_respects_query_cap() -> None:
     long_query = "x" * 500
     result = route_query("TSLA", long_query)
-    assert result == "TSLA market news sentiment " + "x" * 200
+    assert result == "x" * 200
 
 
 def test_query_only_routing_sanitizes_mentions_and_controls() -> None:
@@ -123,6 +145,10 @@ def test_query_only_routing_caps_length() -> None:
     assert route_query(None, "y" * 500) == "y" * 200
 
 
+def test_query_only_routing_accepts_custom_query_cap() -> None:
+    assert route_query(None, "Fed rate outlook", max_query_length=8) == "Fed rate"
+
+
 def test_query_only_routing_blank_raises_value_error() -> None:
     for query in ("", None, "<@123> @everyone", "\x00\x1f\x7f"):
         with pytest.raises(ValueError):
@@ -136,52 +162,42 @@ def test_query_only_routing_does_not_prepend_symbol_text() -> None:
         assert symbol_query not in result
 
 
-def test_symbol_plus_query_combines_inputs() -> None:
-    assert route_query("GER40", "ECB inflation").endswith("ECB inflation")
+def test_symbol_plus_query_uses_explicit_query() -> None:
+    assert route_query("GER40", "ECB inflation") == "ECB inflation"
 
 
-def test_symbol_plus_query_appends_query_to_known_base() -> None:
-    assert route_query("NQ", "FOMC minutes") == (
-        "Nasdaq 100 futures market news sentiment FOMC minutes"
-    )
-    assert route_query("ES", "earnings beat") == (
-        "S&P 500 futures market news sentiment earnings beat"
-    )
-    assert route_query("BTC", "ETF flows") == (
-        "Bitcoin crypto market news sentiment ETF flows"
-    )
+def test_symbol_plus_query_does_not_append_query_to_known_base() -> None:
+    assert route_query("NQ", "FOMC minutes") == "FOMC minutes"
+    assert route_query("ES", "earnings beat") == "earnings beat"
+    assert route_query("BTC", "ETF flows") == "ETF flows"
 
 
 def test_symbol_plus_query_normalizes_symbol_case_and_whitespace() -> None:
-    assert route_query(" nq ", "rate cut") == (
-        "Nasdaq 100 futures market news sentiment rate cut"
-    )
-    assert route_query("\txauUsd\n", "central bank buying") == (
-        "gold XAUUSD market news sentiment central bank buying"
-    )
+    assert route_query(" nq ", "rate cut") == "rate cut"
+    assert route_query("\txauUsd\n", "central bank buying") == "central bank buying"
 
 
 def test_symbol_plus_query_collapses_query_whitespace() -> None:
-    assert route_query("CL", "  OPEC\tcuts\nsupply  ") == (
-        "crude oil futures market news sentiment OPEC cuts supply"
-    )
+    assert route_query("CL", "  OPEC\tcuts\nsupply  ") == "OPEC cuts supply"
 
 
 def test_symbol_plus_query_caps_combined_query_length() -> None:
     long_query = "x" * 500
     result = route_query("ES", long_query)
-    assert result == "S&P 500 futures market news sentiment " + "x" * 200
+    assert result == "x" * 200
+
+
+def test_symbol_plus_query_accepts_custom_query_cap() -> None:
+    assert route_query("GER40", "ECB inflation pressure", max_query_length=13) == "ECB inflation"
 
 
 def test_symbol_plus_query_for_every_known_symbol() -> None:
-    for symbol, base in SYMBOL_QUERIES.items():
-        assert route_query(symbol, "headline") == f"{base} headline"
+    for symbol in SYMBOL_QUERIES:
+        assert route_query(symbol, "headline") == "headline"
 
 
 def test_symbol_plus_query_strips_mentions_and_keeps_remainder() -> None:
-    assert route_query("DAX", "<@1> ECB <#2> hike @here") == (
-        "DAX German stock market news sentiment ECB hike"
-    )
+    assert route_query("DAX", "<@1> ECB <#2> hike @here") == "ECB hike"
 
 
 def test_symbol_plus_query_falls_back_to_base_when_query_fully_sanitized() -> None:
@@ -196,42 +212,30 @@ def test_symbol_plus_query_falls_back_to_base_when_query_fully_sanitized() -> No
 def test_symbol_plus_query_no_extra_whitespace_between_base_and_query() -> None:
     result = route_query("SPY", "tariffs")
     assert "  " not in result
-    assert result == "SPY ETF S&P 500 market news sentiment tariffs"
+    assert result == "tariffs"
 
 
-def test_symbol_plus_query_preserves_base_before_query_order() -> None:
+def test_symbol_plus_query_does_not_prepend_base() -> None:
     result = route_query("NQ", "FOMC minutes")
-    base = SYMBOL_QUERIES["NQ"]
-    assert result.startswith(base)
-    assert result.endswith("FOMC minutes")
-    assert result.index(base) < result.index("FOMC minutes")
+    assert result == "FOMC minutes"
+    assert SYMBOL_QUERIES["NQ"] not in result
 
 
 def test_symbol_plus_query_strips_slash_command_mentions() -> None:
-    assert route_query("SPY", "run </market-sentiment:123> now") == (
-        "SPY ETF S&P 500 market news sentiment run now"
-    )
+    assert route_query("SPY", "run </market-sentiment:123> now") == "run now"
 
 
 def test_symbol_plus_query_strips_custom_emojis() -> None:
-    assert route_query("BTC", "Fed <:pepe:123456789> rates") == (
-        "Bitcoin crypto market news sentiment Fed rates"
-    )
-    assert route_query("ETH", "hype <a:dance:987654> incoming") == (
-        "Ethereum crypto market news sentiment hype incoming"
-    )
+    assert route_query("BTC", "Fed <:pepe:123456789> rates") == "Fed rates"
+    assert route_query("ETH", "hype <a:dance:987654> incoming") == "hype incoming"
 
 
 def test_symbol_plus_query_strips_unicode_format_chars() -> None:
-    assert route_query("GER40", "ECB​rate﻿hike") == (
-        "DAX Germany 40 market news sentiment ECB rate hike"
-    )
+    assert route_query("GER40", "ECB​rate﻿hike") == "ECB rate hike"
 
 
 def test_symbol_plus_query_unknown_symbol_with_mentions_in_query() -> None:
-    assert route_query("nvda", "<@1> earnings </help:2> beat @here") == (
-        "NVDA market news sentiment earnings beat"
-    )
+    assert route_query("nvda", "<@1> earnings </help:2> beat @here") == "earnings beat"
 
 
 def test_empty_inputs_raise_value_error() -> None:
@@ -274,9 +278,7 @@ def test_sanitize_query_strips_custom_emojis() -> None:
 
 
 def test_route_query_strips_mentions_in_combined_input() -> None:
-    assert route_query("ES", "<@123> hawkish @everyone") == (
-        "S&P 500 futures market news sentiment hawkish"
-    )
+    assert route_query("ES", "<@123> hawkish @everyone") == "hawkish"
 
 
 def test_sanitize_query_collapses_whitespace_and_controls() -> None:
@@ -306,9 +308,13 @@ def test_sanitize_query_caps_length() -> None:
 
 
 def test_sanitize_query_default_cap_is_200_chars() -> None:
-    assert sanitize_query("x" * 200) == "x" * 200
-    assert sanitize_query("x" * 201) == "x" * 200
-    assert sanitize_query("x" * 1000) == "x" * 200
+    assert sanitize_query("x" * MAX_USER_QUERY_LENGTH) == "x" * MAX_USER_QUERY_LENGTH
+    assert sanitize_query("x" * 201) == "x" * MAX_USER_QUERY_LENGTH
+    assert sanitize_query("x" * 1000) == "x" * MAX_USER_QUERY_LENGTH
+
+
+def test_sanitize_query_never_exceeds_hard_cap() -> None:
+    assert sanitize_query("x" * 500, max_length=300) == "x" * MAX_USER_QUERY_LENGTH
 
 
 def test_sanitize_query_custom_max_length_strips_trailing_space() -> None:

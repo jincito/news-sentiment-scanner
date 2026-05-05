@@ -34,10 +34,12 @@ class SentimentEngine:
     def score_texts(self, texts: list[str]) -> SentimentResult:
         try:
             return self._model.score_texts(texts)
-        except Exception:
+        except BaseException as exc:
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
             if isinstance(self._model, VaderSentimentModel):
                 raise
-            logger.warning(
+            logger.info(
                 "FinBERT scoring failed; falling back to VADER", exc_info=True
             )
             self._model = VaderSentimentModel()

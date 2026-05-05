@@ -466,7 +466,7 @@ def test_run_logs_invalid_discord_token_without_exposing_token(
     monkeypatch,
     caplog,
 ) -> None:  # type: ignore[no-untyped-def]
-    raw_token = "test-token"
+    raw_token = "super-secret-token"
     settings = Settings(DISCORD_BOT_TOKEN=raw_token, CACHE_DB_PATH=tmp_path / "cache.sqlite")
 
     class LoginFailure(Exception):
@@ -475,7 +475,7 @@ def test_run_logs_invalid_discord_token_without_exposing_token(
     class FakeBot:
         def run(self, token: str) -> None:
             assert token == raw_token
-            raise LoginFailure("Improper token has been passed.")
+            raise LoginFailure(f"Improper token has been passed: {raw_token}")
 
     monkeypatch.setattr(discord_bot, "get_settings", lambda: settings)
     monkeypatch.setattr(discord_bot, "configure_logging", lambda _level: None)

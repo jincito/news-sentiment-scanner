@@ -15,7 +15,7 @@ from news_sentiment_scanner.ingestion.google_news import NewsArticle
 
 SYMBOL = "GER40"
 QUERY = "ECB inflation"
-EXPECTED_QUERY = "DAX Germany 40 market news sentiment ECB inflation"
+EXPECTED_QUERY = "ECB inflation"
 
 ARTICLES = [
     NewsArticle(
@@ -88,7 +88,10 @@ def test_market_sentiment_runs_ger40_ecb_inflation_query(
         "news_sentiment_scanner.bot.commands.fetch_google_news", fake_fetch
     )
 
-    settings = Settings(cache_db_path=tmp_path / "cache.sqlite")
+    settings = Settings(
+        cache_db_path=tmp_path / "cache.sqlite",
+        neutral_research_enabled=False,
+    )
     service = MarketSentimentService(settings)
     cog = MarketSentimentCog(SimpleNamespace(), settings, service)
     interaction = FakeInteraction()
@@ -127,4 +130,4 @@ def test_market_sentiment_runs_ger40_ecb_inflation_query(
     asyncio.run(run_again())
 
     assert "query" not in captured, "cache hit should bypass fetch_google_news"
-    assert interaction2.followup.calls[0]["content"] == "Returned from local cache."
+    assert interaction2.followup.calls[0]["content"].startswith("Returned from local cache.")

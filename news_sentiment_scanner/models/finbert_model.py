@@ -20,21 +20,34 @@ class FinBertSentimentModel:
     def __init__(self, pipeline_factory: Callable[[], Any] | None = None) -> None:
         self._pipeline_factory = pipeline_factory or self._default_pipeline_factory
         self._pipeline: Any = None
-        if pipeline_factory is None:
+        if pipeline_factory is None and self._uses_builtin_pipeline_factory():
             try:
                 import transformers  # noqa: F401
             except Exception as exc:
                 raise RuntimeError("FinBERT dependencies are not installed") from exc
 
+    def _uses_builtin_pipeline_factory(self) -> bool:
+        factory = self._default_pipeline_factory
+        return (
+            getattr(factory, "__module__", "") == __name__
+            and getattr(factory, "__name__", "") == "_default_pipeline_factory"
+        )
+
     @staticmethod
     def _default_pipeline_factory() -> Any:
-        from transformers import pipeline
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
+
+        model_name = "ProsusAI/finbert"
+        tokenizer = AutoTokenizer.from_pretrained(model_name, local_files_only=True)
+        model = AutoModelForSequenceClassification.from_pretrained(
+            model_name,
+            local_files_only=True,
+        )
 
         return pipeline(
             "sentiment-analysis",
-            model="ProsusAI/finbert",
-            tokenizer="ProsusAI/finbert",
-            model_kwargs={"local_files_only": True},
+            model=model,
+            tokenizer=tokenizer,
         )
 
     def _get_pipeline(self) -> Any:

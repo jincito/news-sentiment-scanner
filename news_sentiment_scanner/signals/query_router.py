@@ -19,8 +19,6 @@ SYMBOL_QUERIES: dict[str, str] = {
     "ETH": "Ethereum crypto market news sentiment",
     "TRUMP": "Trump policy tariffs markets news sentiment",
 }
-DEFAULT_SYMBOL = "SPY"
-
 MENTION_RE = re.compile(
     r"<[@#][!&]?\d+>"
     r"|</[\w-]+:\d+>"
@@ -28,6 +26,7 @@ MENTION_RE = re.compile(
     r"|@(everyone|here)"
 )
 SPACE_RE = re.compile(r"\s+")
+MAX_USER_QUERY_LENGTH = 200
 
 
 def _strip_control_chars(text: str) -> str:
@@ -54,19 +53,62 @@ def sanitize_query(query: str | None, max_length: int = 200) -> str | None:
     cleaned = SPACE_RE.sub(" ", cleaned).strip()
     if not cleaned:
         return None
-    return cleaned[:max_length].strip()
+    effective_length = min(max_length, MAX_USER_QUERY_LENGTH)
+    return cleaned[:effective_length].strip()
 
 
-def route_query(symbol: str | None, query: str | None) -> str:
-    """Return the final news query for a symbol, free-text query, or both."""
+def route_query(
+    symbol: str | None,
+    query: str | None,
+    *,
+    max_query_length: int = MAX_USER_QUERY_LENGTH,
+) -> str:
+    """Return the final news query for a symbol or explicit free-text query."""
     normalized_symbol = normalize_symbol(symbol)
-    sanitized_query = sanitize_query(query)
+    sanitized_query = sanitize_query(query, max_query_length)
 
     if not normalized_symbol and not sanitized_query:
         raise ValueError("route_query requires a non-empty symbol or query")
 
+    if sanitized_query:
+        return sanitized_query
+
     if normalized_symbol:
         base = SYMBOL_QUERIES.get(normalized_symbol, f"{normalized_symbol} market news sentiment")
-        return f"{base} {sanitized_query}".strip() if sanitized_query else base
+        return base
 
-    return sanitized_query
+    raise ValueError("route_query requires a non-empty symbol or query")
+
+
+def zero_result_fallback_queries(
+    symbol: str | None,
+    query: str | None,
+    initial_query: str,
+    *,
+    max_query_length: int = MAX_USER_QUERY_LENGTH,
+) -> tuple[str, ...]:
+    """Return broader retry queries when the first news search has no articles."""
+    normalized_symbol = normalize_symbol(symbol)
+    sanitized_query = sanitize_query(query, max_query_length)
+    candidates: list[str] = []
+
+    if normalized_symbol:
+        candidates.append(
+            SYMBOL_QUERIES.get(
+                normalized_symbol,
+                f"{normalized_symbol} market news sentiment",
+            )
+        )
+
+    if sanitized_query:
+        candidates.append(f"{sanitized_query} market news")
+
+    deduped: list[str] = []
+    seen = {SPACE_RE.sub(" ", initial_query).strip().casefold()}
+    for candidate in candidates:
+        cleaned = SPACE_RE.sub(" ", candidate).strip()
+        normalized = cleaned.casefold()
+        if cleaned and normalized not in seen:
+            deduped.append(cleaned)
+            seen.add(normalized)
+    return tuple(deduped)

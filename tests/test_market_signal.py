@@ -68,6 +68,13 @@ def test_mixed_sentiment_member_exists():
     assert MarketSignal("mixed sentiment") is MarketSignal.MIXED_SENTIMENT
 
 
+def test_classify_signal_returns_mixed_for_high_dispersion_confident_result() -> None:
+    assert (
+        classify_signal(score=0.1, confidence=0.8, dispersion=0.61)
+        is MarketSignal.MIXED_SENTIMENT
+    )
+
+
 @pytest.mark.parametrize("dispersion", [0.61, 0.75, 1.0])
 def test_classify_signal_returns_mixed_when_dispersion_above_threshold(dispersion):
     assert (
