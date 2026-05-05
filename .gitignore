@@ -1,4 +1,5 @@
 venv/
+.venv
 .env
 data/
 __pycache__/
@@ -9,3 +10,8 @@ build/
 dist/
 .ruff_cache/
 .mypy_cache/
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/ios/
+mobile/android/

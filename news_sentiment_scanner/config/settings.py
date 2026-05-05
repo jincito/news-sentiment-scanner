@@ -103,6 +103,48 @@ class Settings(BaseSettings):
         ge=0.1,
         description="Timeout for the neutral research agent request.",
     )
+    app_env: Literal["development", "staging", "production"] = Field(
+        default="production",
+        validation_alias=AliasChoices("app_env", "APP_ENV"),
+        description="Runtime environment exposed by the HTTP health endpoint.",
+    )
+    api_cors_origins: list[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("api_cors_origins", "API_CORS_ORIGINS"),
+        description="Comma-separated list of allowed CORS origins for browser/debug clients.",
+    )
+    api_allowed_client: str = Field(
+        default="ios",
+        validation_alias=AliasChoices("api_allowed_client", "API_ALLOWED_CLIENT"),
+        description="Required X-App-Client header value for mobile API requests.",
+    )
+    api_app_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("api_app_key", "API_APP_KEY"),
+        repr=False,
+        description="Optional public app key used only as a light abuse barrier.",
+    )
+    api_rate_limit_requests: int = Field(
+        default=30,
+        ge=1,
+        validation_alias=AliasChoices("api_rate_limit_requests", "API_RATE_LIMIT_REQUESTS"),
+        description="Requests allowed per client/window for the HTTP API.",
+    )
+    api_rate_limit_window_seconds: int = Field(
+        default=300,
+        ge=1,
+        validation_alias=AliasChoices(
+            "api_rate_limit_window_seconds",
+            "API_RATE_LIMIT_WINDOW_SECONDS",
+        ),
+        description="Rate limit window in seconds for the HTTP API.",
+    )
+    api_scan_timeout_seconds: float = Field(
+        default=20.0,
+        ge=1.0,
+        validation_alias=AliasChoices("api_scan_timeout_seconds", "API_SCAN_TIMEOUT_SECONDS"),
+        description="Maximum time to wait for a mobile API sentiment scan.",
+    )
 
     @field_validator("discord_guild_id", mode="before")
     @classmethod
@@ -123,6 +165,29 @@ class Settings(BaseSettings):
     def _normalize_log_level(cls, value: object) -> object:
         if isinstance(value, str):
             return value.upper()
+        return value
+
+    @field_validator("app_env", mode="before")
+    @classmethod
+    def _normalize_app_env(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.lower()
+        return value
+
+    @field_validator("api_cors_origins", mode="before")
+    @classmethod
+    def _parse_api_cors_origins(cls, value: object) -> object:
+        if value in ("", None):
+            return []
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("api_allowed_client", mode="before")
+    @classmethod
+    def _normalize_api_allowed_client(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
         return value
 
 

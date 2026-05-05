@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Market Sentiment",
+    "slug": "market-sentiment",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "marketsentiment",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.catseatwifi.marketsentiment",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "fbc6c167-ba7e-4077-b666-4a868f162c96"
+      }
+    },
+    "owner": "cateatwifi"
+  }
+}

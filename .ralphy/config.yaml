@@ -1,60 +1,61 @@
 project:
   name: news-sentiment-scanner
   language: Python
-  framework: ""
-  description: ""
+  framework: FastAPI + Expo React Native
+  description: Market context app with news sentiment, Discord bot, FastAPI API, iPhone app, and chart-context MVP.
+
 commands:
-  test: pytest
+  test: pytest -v
   lint: ruff check .
-  build: ""
+  build: python -m compileall news_sentiment_scanner
+
 rules:
-  - This project is a Python 3.11+ financial news sentiment scanner and Discord
-    bot MVP.
-  - Prioritize a working local Discord MVP before adding TradingView, broker
-    execution, cloud deployment, or historical backtesting.
-  - Do not implement live trading, broker order placement, TopstepX execution,
-    or buy/sell recommendations in this MVP.
-  - Treat sentiment only as market context, a risk filter, or an early warning
-    signal.
-  - Use VADER as the default lightweight sentiment model for the MVP.
-  - Keep FinBERT optional in requirements-finbert.txt and fall back to VADER if
-    FinBERT dependencies or model loading fail.
-  - Keep article body scraping implemented but disabled by default with
-    ENABLE_ARTICLE_SCRAPING=false.
-  - Default sentiment analysis should use Google News RSS title and summary only.
-  - Do not hit live network services in unit tests; mock feedparser.parse and
-    any external I/O.
-  - Use SQLite for local MVP caching and event storage; do not add Redis or
-    cloud databases yet.
-  - Cache /market-sentiment results by normalized symbol, query, and detail flag
-    with a default TTL of 300 seconds.
-  - Use discord.py 2.x slash commands and defer Discord interactions immediately
-    before running sentiment scans.
-  - Use a bot/ package for Discord command code; do not name a local package
-    discord because it can shadow discord.py.
-  - Use type hints, dataclasses or Pydantic models, small functions, logging,
-    and clear error handling.
-  - Never hardcode secrets, API keys, Discord tokens, or webhook secrets; load
-    them from .env and environment variables.
-  - Keep user-provided query strings capped at 200 characters and sanitize
-    mentions/control characters.
-  - Add a per-user slash command cooldown of 1 use per 30 seconds for the MVP.
-  - Preserve sentiment_analysis.py by moving it to legacy/sentiment_analysis.py
-    during the first migration step; do not delete it until the MVP is proven
-    end-to-end.
-  - All changes should be made on a feature branch named discord-mvp using
-    small, logical commits.
-  - Before considering the MVP complete, run python -m compileall
-    news_sentiment_scanner and pytest -v.
-  - README.md must include local setup, .env configuration, Discord bot invite
-    steps, run commands, and example slash commands.
-  - The final MVP command is /market-sentiment with optional symbol, query, and
-    detail arguments.
-  - The Discord response must be an embed showing overall sentiment, score,
-    confidence, sources scanned, signal, query used, and last updated.
-  - When detail=true, include only the top 3 to 5 relevant articles to avoid
-    overly long Discord responses.
-  - Never describe sentiment output as financial advice or as a standalone
-    trading signal.
+  - This project is a Python 3.11+ financial news sentiment scanner, Discord bot, FastAPI backend, and Expo iPhone app.
+  - Treat all outputs as market context only, not financial advice and not a buy/sell signal.
+  - Do not implement live trading, broker order placement, TopstepX execution, or buy/sell recommendations.
+  - Do not add TradingView integration, broker execution, subscriptions, accounts/login, push notifications, or portfolio tracking unless explicitly requested later.
+  - Use VADER as the default lightweight sentiment model.
+  - Keep FinBERT optional in requirements-finbert.txt and fall back to VADER if FinBERT dependencies or model loading fail.
+  - Keep article body scraping implemented but disabled by default with ENABLE_ARTICLE_SCRAPING=false.
+  - Default news sentiment analysis should use Google News RSS title and summary only.
+  - Do not hit live network services in unit tests; mock feedparser.parse and any external I/O.
+  - Use SQLite for local cache and event storage unless a later deployment task explicitly changes this.
+  - Cache market sentiment results by normalized symbol, query, detail flag, include_chart_context flag, and timeframe.
+  - Use discord.py 2.x slash commands and defer Discord interactions immediately before running sentiment scans.
+  - Use a bot/ package for Discord command code; do not name a local package discord because it can shadow discord.py.
+  - Use type hints, dataclasses or Pydantic models, small functions, logging, and clear error handling.
+  - Never hardcode secrets, API keys, Discord tokens, webhook secrets, or private credentials; load them from .env and environment variables.
+  - Keep user-provided query strings capped at 200 characters and sanitize mentions/control characters.
+  - The Discord command is /market-sentiment with optional symbol, query, and detail arguments.
+  - Discord responses must be embeds showing overall sentiment, score, confidence, sources scanned, signal, query used, and last updated.
+  - When detail=true, include only the top 3 to 5 relevant articles to avoid overly long Discord responses.
+  - The iPhone app must stay simple: title, subtitle, one large Scan Market button, secondary chips, result card, and disclaimer.
+  - Use EXPO_PUBLIC_API_BASE_URL for the mobile backend URL and do not put secrets in the mobile bundle.
+  - The mobile app must always show a disclaimer that results are market context only, not financial advice, and not a buy/sell signal.
+  - The chart-context MVP must use MockMarketDataProvider only.
+  - Define a MarketDataProvider interface so real providers can be added later.
+  - Do not add yfinance, Polygon, Alpaca, TwelveData, Yahoo, or any other real market-data provider in this milestone.
+  - Default chart timeframe is 1h.
+  - Default chart candle limit is 100.
+  - Default combined context weights are chart 60 percent and news 40 percent.
+  - Use soft verdict labels: Bullish, Bearish, Neutral, Cautiously Bullish, Cautiously Bearish, Mixed Bullish, Mixed Bearish, Mixed / Conflict, Low Confidence.
+  - Mock chart context must never be presented as live market data.
+  - API responses using mock chart context must include provider=mock, is_mock=true, timeframe, candle_count, and a data_note explaining that chart context is mock development data.
+  - Mobile UI must show a visible warning when chart_context.is_mock=true.
+  - Combined explanations must mention mock/dev data when chart context comes from MockMarketDataProvider.
+  - Existing news-only API behavior must still work when include_chart_context=false.
+  - Existing Discord behavior must remain intact after chart-context changes.
+  - Add or update tests for bullish chart context, bearish chart context, neutral/mixed chart context, insufficient candle data, combined-context logic, API schema behavior, and mock metadata.
+  - Before considering work complete, run python -m compileall news_sentiment_scanner and pytest -v.
+  - If mobile files are changed, run npm run typecheck in mobile/ if available; if no typecheck script exists, inspect package.json and document the alternative.
+  - Do not tune thresholds to force one specific day to appear bullish or bearish.
+  - Never describe sentiment or chart context as a standalone trading signal.
+
 boundaries:
-  never_touch: null
+  never_touch:
+    - .env
+    - .env.local
+    - data/cache.sqlite
+    - data/*.sqlite
+    - "*.pem"
+    - "*.key"

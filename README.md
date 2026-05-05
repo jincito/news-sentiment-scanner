@@ -65,6 +65,13 @@ Each variable in `.env.example` controls a specific part of the bot. Copy the fi
 - `NEUTRAL_RESEARCH_AGENT_URL` (default blank): Optional local/free web-search agent endpoint. When set, the bot sends the neutral report, model scores, related queries, and source snippets to this endpoint for a research summary. When blank or unavailable, the bot falls back to related Google News RSS checks.
 - `NEUTRAL_RESEARCH_TIMEOUT_SECONDS` (default `10`): Timeout for the optional neutral research agent request.
 - `LOG_LEVEL` (default `INFO`): Standard Python logging level used by the bot. Accepts `DEBUG`, `INFO`, `WARNING`, or `ERROR`.
+- `APP_ENV` (default `production`): Runtime environment returned by `/healthz` for the hosted API.
+- `API_CORS_ORIGINS` (default blank): Comma-separated browser/debug origins allowed by the FastAPI CORS middleware. Native iOS requests do not rely on CORS.
+- `API_ALLOWED_CLIENT` (default `ios`): Required `X-App-Client` header value for mobile API scan requests.
+- `API_APP_KEY` (default blank): Optional public app key checked by the API as a light abuse barrier only. Do not treat it as a secret once shipped in a mobile app bundle.
+- `API_RATE_LIMIT_REQUESTS` (default `30`): Number of `/v1/sentiment/scan` requests allowed per client/IP window.
+- `API_RATE_LIMIT_WINDOW_SECONDS` (default `300`): Rate-limit window size in seconds for the mobile API.
+- `API_SCAN_TIMEOUT_SECONDS` (default `20`): Maximum time the API waits for a market sentiment scan before returning a timeout error.
 
 ## Sentiment Models
 
@@ -98,6 +105,26 @@ Follow these steps to create the Discord application, add a bot user, invite it 
 10. Start the bot with the run command below and confirm `/market-sentiment` appears in your test server's slash command list.
 
 ## Run
+
+Run the FastAPI backend locally:
+
+```bash
+uvicorn news_sentiment_scanner.app.api:app --reload
+```
+
+API smoke checks:
+
+```bash
+curl http://localhost:8000/healthz
+
+curl -X POST http://localhost:8000/v1/sentiment/scan \
+  -H "Content-Type: application/json" \
+  -H "X-App-Client: ios" \
+  -H "X-App-Version: 0.1.0" \
+  -d '{"symbol":null,"query":"US stock market news sentiment today","detail":true}'
+```
+
+Run the Discord bot:
 
 ```bash
 python -m news_sentiment_scanner.main discord
@@ -143,6 +170,53 @@ Run linting when Ruff is installed:
 ```bash
 ruff check .
 ```
+
+## iPhone App
+
+The Expo iPhone MVP lives in `mobile/`. It is intentionally simple: title, short subtitle, one large scan button, secondary market chips, result card, and a persistent informational disclaimer.
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Set the backend URL with Expo's public environment variable support:
+
+```bash
+EXPO_PUBLIC_API_BASE_URL=https://your-api.example.com
+```
+
+The app sends non-sensitive client metadata headers (`X-App-Client: ios` and `X-App-Version: 0.1.0`). Any optional `X-App-Key` is only a public abuse barrier and must not be treated as real secret material.
+
+## FastAPI Deployment
+
+The backend includes a Dockerfile and `fly.toml` for a simple Fly.io deployment. For production, keep `ENABLE_ARTICLE_SCRAPING=false` and use a persistent `/data` volume for SQLite:
+
+```bash
+fly launch
+fly volumes create sentiment_data --size 1
+fly secrets set APP_ENV=production CACHE_DB_PATH=/data/cache.sqlite ENABLE_ARTICLE_SCRAPING=false
+fly deploy
+fly status
+```
+
+After deployment, verify:
+
+```bash
+curl https://your-fly-app.fly.dev/healthz
+curl -X POST https://your-fly-app.fly.dev/v1/sentiment/scan \
+  -H "Content-Type: application/json" \
+  -H "X-App-Client: ios" \
+  -H "X-App-Version: 0.1.0" \
+  -d '{"symbol":"NQ","query":null,"detail":true}'
+```
+
+## App Store Notes
+
+The iPhone app is free, requires no account, does not connect to brokers, does not execute trades, does not provide buy/sell recommendations, and does not sell signals. Use informational wording such as "market context", "news sentiment", "not financial advice", and "not a buy/sell signal".
+
+Before TestFlight or App Store submission, provide a privacy policy URL and accurately disclose backend diagnostics, hosting logs, Google News RSS usage, and any third-party infrastructure. Keep custom-query logging privacy-light: full user-entered custom queries should not be stored long term.
 
 ## Troubleshooting
 

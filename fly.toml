@@ -1,0 +1,33 @@
+app = "news-sentiment-scanner"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  CACHE_DB_PATH = "/data/cache.sqlite"
+  ENABLE_ARTICLE_SCRAPING = "false"
+  LOG_LEVEL = "INFO"
+  API_ALLOWED_CLIENT = "ios"
+  API_RATE_LIMIT_REQUESTS = "30"
+  API_RATE_LIMIT_WINDOW_SECONDS = "300"
+  API_SCAN_TIMEOUT_SECONDS = "20"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/healthz"
+
+[[mounts]]
+  source = "sentiment_data"
+  destination = "/data"

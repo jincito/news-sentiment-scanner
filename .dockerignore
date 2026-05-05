@@ -1,0 +1,14 @@
+.git
+.pytest_cache
+.ruff_cache
+.venv
+venv
+__pycache__
+*.pyc
+data
+mobile/node_modules
+mobile/.expo
+mobile/dist
+mobile/ios
+mobile/android
+.env
